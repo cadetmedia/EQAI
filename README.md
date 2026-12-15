@@ -30,13 +30,14 @@ itself, or set it in **⚙ Settings**.
 - 📜 **Log file only**: no injection, no memory reads. The green strip shows your zone
   and character from the same log.
 - ⬆ **Auto-updates**: checks on every launch; the installer updates silently.
-- 🎮 EverQuest-styled, resizable, always-on-top; runs over borderless-windowed EQ.
+- 🎮 Styled like the EverQuest Companion overlays (DPS meter, Sky quests): resizable,
+  always-on-top, lockable click-through; runs over borderless-windowed EQ.
 
 ## Screenshots
 
 | Overlay | Settings |
 |---|---|
-| <img src="docs/screenshots/overlay.png" alt="EQAI overlay: a Bard step-done card above the next step of each tracked epic" width="300"> | <img src="docs/screenshots/settings.png" alt="EQAI settings: log folder and update server" width="380"> |
+| <img src="docs/screenshots/overlay.png" alt="EQAI overlay: a Bard step-done card above one row per tracked epic, with its next step and item chips" width="300"> | <img src="docs/screenshots/settings.png" alt="EQAI settings: log folder and update server" width="380"> |
 
 ## Epic quests
 
@@ -105,9 +106,11 @@ The installer is written to `dist/`.
 - **Set EQ to Windowed or Borderless Windowed mode.** Overlays cannot draw over
   *exclusive* fullscreen — this is the same constraint every overlay app has.
 - Turn on logging with `/log on`, and type `/outputfile inventory` now and then.
-- Drag the title bar to move the panel; drag the corner grip to resize.
-- The 👆 button toggles **click-through** so mouse clicks pass through the panel
-  to the game. Press `Ctrl+Shift+X` from anywhere to turn it off again.
+- Drag the header row to move the panel; drag the corner grip to resize. The footer's
+  **bg** slider sets how see-through it is, and **A− / A+** the text size.
+- The 📌 button **locks** the panel: clicks pass through to the game and the header
+  buttons and footer hide. Hover the header to bring back 🔓 and unlock it, or press
+  `Ctrl+Shift+X` from anywhere.
 
 ## Notes & design
 

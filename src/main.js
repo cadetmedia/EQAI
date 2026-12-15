@@ -110,8 +110,8 @@ function savedOverlayBounds() {
       b.x + 40 <= w.x + w.width && b.y + 20 <= w.y + w.height;
   });
   return {
-    width: Math.max(280, b.width),
-    height: Math.max(200, b.height),
+    width: Math.max(240, b.width),
+    height: Math.max(140, b.height),
     ...(onScreen && typeof b.x === 'number' ? { x: b.x, y: b.y } : {}),
   };
 }
@@ -130,10 +130,10 @@ function persistOverlayBounds() {
 function createOverlay() {
   const saved = savedOverlayBounds();
   overlayWin = new BrowserWindow({
-    width: 360,
-    height: 480,
-    minWidth: 280,
-    minHeight: 200,
+    width: 380,
+    height: 420,
+    minWidth: 240,
+    minHeight: 140,
     x: 40,
     y: 40,
     ...saved, // remembered size/position, when valid
@@ -360,11 +360,17 @@ ipcMain.on('open-external', (_e, url) => {
 
 ipcMain.on('overlay:open-settings', () => openSettings());
 ipcMain.on('overlay:toggle-clickthrough', () => setClickThrough(!clickThrough));
+// A locked overlay forwards mouse moves; hovering its header asks for clicks back until the
+// pointer leaves, so the unlock pin can be pressed without the global hotkey.
+ipcMain.on('overlay:capture', (_e, on) => {
+  if (!clickThrough || !overlayWin || overlayWin.isDestroyed()) return;
+  overlayWin.setIgnoreMouseEvents(!on, { forward: true });
+});
 
 // Resize driven by the in-UI corner grip. Clamp to the window's minimums.
 ipcMain.on('overlay:resize', (_e, { w, h }) => {
   if (!overlayWin) return;
-  overlayWin.setSize(Math.max(280, Math.round(w)), Math.max(200, Math.round(h)));
+  overlayWin.setSize(Math.max(240, Math.round(w)), Math.max(140, Math.round(h)));
 });
 
 // --- Lifecycle ---------------------------------------------------------------

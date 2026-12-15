@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('api', {
   saveSettings: (next) => ipcRenderer.invoke('settings:set', next),
   openSettings: () => ipcRenderer.send('overlay:open-settings'),
   toggleClickThrough: () => ipcRenderer.send('overlay:toggle-clickthrough'),
+  // While locked (click-through), hovering the header takes the mouse back so the pin can be pressed.
+  captureMouse: (on) => ipcRenderer.send('overlay:capture', !!on),
   onClickThroughState: (cb) => ipcRenderer.on('clickthrough:state', (_e, on) => cb(on)),
   resizeTo: (w, h) => ipcRenderer.send('overlay:resize', { w, h }),
   openExternal: (url) => ipcRenderer.send('open-external', url),

@@ -1,233 +1,265 @@
-/* EQAI — flat near-black overlay with a thin gold outline, white text and
-   pink/green/yellow accents, to match the companion EQ overlays. */
+/* EQAI overlay — the same look as the EverQuest Companion overlay panels (DPS meter, Sky quests):
+   a near-black translucent panel, a thin header row with a small uppercase tag and a coloured
+   title, alternating rows with a status bar on the left, small bordered item chips, and a footer
+   with the bg slider and A− / A+. Locked = click-through, and all chrome hides. */
 :root {
-  --stone-top: #121214;
-  --stone-bot: #060608;
-  --gold: #e8c860;       /* titles / primary accent */
-  --gold-dim: #a98f3e;
-  --gold-deep: #4f4220;  /* thin borders */
-  --amber: #e7e8ec;      /* body text (near-white) */
-  --amber-dim: #9a9ba3;  /* muted text */
-  --gem: #6fb3ff;        /* links */
-  --pink: #ff5c8a;       /* warnings / outside */
-  --green: #8fd14f;      /* trusted / ok */
-  --yellow: #e8d24a;
-  --user-bubble: rgba(232, 200, 96, 0.10);
-  --ai-bubble: rgba(255, 255, 255, 0.035);
-  --panel-alpha: 0.92; /* overlay transparency, driven by the slider */
-  --frame: inset 0 0 0 1px rgba(232, 200, 96, 0.35),
-           0 8px 26px rgba(0, 0, 0, 0.65);
+  --accent: #d9b25f;                      /* the epics panel's accent (the overlays' gold) */
+  --accent-bg: rgba(217, 178, 95, 0.2);
+  --accent-line: rgba(217, 178, 95, 0.4);
+  --ready: #7fd18b;                       /* done / held */
+  --ready-line: rgba(127, 209, 139, 0.33);
+  --text: #f2f2f2;
+  --dim: rgba(255, 255, 255, 0.45);
+  --muted: #a8b0c6;
+  --warn: #cf6679;
+  --say: #e8d27a;
+  --bg-alpha: 0.85;                        /* the footer's bg slider */
+  --text-scale: 1;                         /* the footer's A− / A+ */
 }
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
+  width: 100%;
   height: 100%;
   background: transparent;
-  font-family: "Segoe UI", system-ui, sans-serif;
-  color: var(--amber);
+  overflow: hidden;
   user-select: none;
+  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  color: var(--text);
 }
+.hidden { display: none !important; }
 
 #panel {
   position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background:
-    linear-gradient(180deg, rgba(18,18,20,var(--panel-alpha)), rgba(6,6,8,var(--panel-alpha)));
-  border: 1px solid #000;
-  border-radius: 10px;
-  box-shadow: var(--frame);
+  background: rgba(14, 17, 21, var(--bg-alpha));
+  border: 1px solid rgba(217, 178, 95, 0.4);
+  border-radius: 8px;
   overflow: hidden;
 }
+body.locked #panel { border-color: rgba(255, 255, 255, 0.04); }
 
-/* Title bar = drag handle */
-#titlebar {
+/* --- header row: the window's drag handle --- */
+#head {
   -webkit-app-region: drag;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid var(--gold-deep);
-  cursor: move;
+  gap: 6px;
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  flex-shrink: 0;
 }
-.brand { display: flex; align-items: center; gap: 8px; }
-.brand .crest { width: 16px; height: 16px; display: block; filter: drop-shadow(0 0 3px rgba(232,200,96,0.5)); }
+.tag {
+  font-size: 8px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+  white-space: nowrap;
+}
 .title {
-  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--gold);
-  text-shadow: 0 1px 0 #000, 0 0 10px rgba(232,193,106,0.3);
-}
-.version { font-size: 10px; color: var(--amber-dim); letter-spacing: 0.5px; margin-left: 2px; }
-.controls { -webkit-app-region: no-drag; display: flex; gap: 5px; }
-
-/* Transparency slider popover */
-#opacity-pop {
-  -webkit-app-region: no-drag;
-  position: absolute;
-  top: 44px;
-  right: 10px;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: linear-gradient(180deg, #23252f, #15161d);
-  border: 1px solid #000;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--gold-deep), 0 8px 20px rgba(0,0,0,0.6);
-  font-size: 11px;
-  color: var(--amber);
-}
-#opacity-pop.hidden { display: none; }
-#opacity-range { -webkit-appearance: none; width: 130px; height: 5px; border-radius: 3px;
-  background: linear-gradient(90deg, rgba(232,193,106,0.25), var(--gold)); outline: none; }
-#opacity-range::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
-  background: linear-gradient(180deg, #f3d989, var(--gold-dim)); border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px #fff3cf; cursor: pointer; }
-
-
-/* Beveled gold-rimmed "gem" buttons */
-button {
-  -webkit-app-region: no-drag;
-  font: inherit;
-  color: var(--amber);
-  background: linear-gradient(180deg, #23252f, #15161d);
-  border: 1px solid #000;
-  border-radius: 6px;
-  padding: 6px 11px;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--gold-deep), inset 0 1px 0 rgba(255,220,150,0.12);
-  transition: box-shadow 0.12s, background 0.12s;
-}
-button:hover {
-  background: linear-gradient(180deg, #2c2e3a, #1a1c24);
-  box-shadow: inset 0 0 0 1px var(--gold-dim), 0 0 8px rgba(232,193,106,0.25);
-}
-button:active { background: #101119; }
-button.icon { padding: 4px 8px; font-size: 14px; }
-button.active {
-  color: #0a0e16;
-  background: linear-gradient(180deg, #f3d989, var(--gold-dim));
-  box-shadow: inset 0 0 0 1px #fff3cf, 0 0 10px rgba(232,193,106,0.5);
-}
-
-/* Live log context strip */
-#logbar {
-  display: flex;
-  gap: 14px;
-  padding: 4px 11px;
-  font-size: 11px;
-  color: var(--green);
-  background: rgba(143, 209, 79, 0.08);
-  border-bottom: 1px solid rgba(143, 209, 79, 0.2);
+  color: var(--accent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex-grow: 1;
+  min-width: 0;
 }
-#logbar.hidden { display: none; }
+.tail { color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tail:empty { display: none; }
+.gutter { width: 20px; flex-shrink: 1; min-width: 0; align-self: stretch; }
+.controls { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 2px; margin-left: 2px; }
+/* Locked: the controls hide (their box stays, so the row never jumps) until the header is hovered,
+   and then only the unlock pin shows. */
+body.locked:not(.hovering) .controls { visibility: hidden; }
+body.locked .controls .ib:not(#btn-lock) { display: none; }
 
-#main {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px;
+button { font: inherit; color: inherit; }
+.ib {
+  width: 20px;
+  height: 20px;
   display: flex;
-  flex-direction: column;
-  gap: 9px;
-  user-select: text;
-}
-#main::-webkit-scrollbar { width: 10px; }
-#main::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
-#main::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--gold-dim), var(--gold-deep));
-  border-radius: 5px;
-  border: 2px solid rgba(0,0,0,0.4);
-}
-#notices, #tracked { display: flex; flex-direction: column; gap: 9px; }
-#notices:empty { display: none; }
-.muted { color: var(--amber-dim); }
-.small { font-size: 12px; margin-top: 4px; }
-
-/* Empty state */
-.empty {
-  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
-  padding: 12px; font-size: 12.5px; line-height: 1.5; color: var(--amber-dim);
-  border: 1px dashed var(--gold-deep); border-radius: 8px;
-}
-.empty-title { color: var(--gold); font-weight: 600; font-size: 13.5px; }
-button.primary { color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-dim); }
-
-/* Next step of a tracked epic */
-.track {
-  padding: 9px 11px 10px;
-  border-radius: 8px;
-  background: rgba(232, 200, 96, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(232, 200, 96, 0.28);
-  font-size: 13px;
-  line-height: 1.45;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1;
+  padding: 0;
   cursor: pointer;
 }
-.track:hover { box-shadow: inset 0 0 0 1px var(--gold-dim); }
-.track.complete { background: rgba(143, 209, 79, 0.08); box-shadow: inset 0 0 0 1px rgba(143, 209, 79, 0.4); }
-.tr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.tr-cls { color: var(--gold); font-weight: 700; letter-spacing: 0.3px; }
-.tr-pct { color: var(--amber-dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.tr-bar { height: 3px; margin: 5px 0 6px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.tr-bar > span { display: block; height: 100%; background: var(--gold-dim); }
-.track.complete .tr-bar > span { background: var(--green); }
-.tr-stage { font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase; color: var(--amber-dim); }
-.tr-next { font-weight: 600; margin: 2px 0 1px; }
+.ib:hover { background: rgba(255, 255, 255, 0.14); }
+.ib.on { background: var(--accent-bg); }
 
-/* Shared step lines */
-.ep-line { margin-top: 3px; font-size: 12px; color: var(--amber-dim); }
-.ep-line b { color: var(--amber); font-weight: 500; }
-.ep-say { margin-top: 3px; font-size: 12px; color: var(--yellow); font-style: italic; }
-.ep-warn { margin-top: 3px; font-size: 12px; color: var(--pink); }
-
-/* Notices: step done, updates */
-.notice {
-  position: relative;
-  padding: 8px 30px 9px 11px;
-  border-radius: 7px;
-  font-size: 13px;
-  line-height: 1.45;
-  border: 1px solid rgba(0,0,0,0.5);
+/* --- content --- */
+#content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  zoom: var(--text-scale);
+  user-select: text;
 }
-.notice button.close { position: absolute; top: 5px; right: 5px; padding: 0 6px; font-size: 11px; line-height: 18px; }
-.notice.update { border-left: 2px solid var(--gold); background: rgba(232,193,106,0.1); }
-.notice.update > button:not(.close) { margin-top: 8px; }
-.notice.epic { border-left: 2px solid var(--green); background: rgba(143, 209, 79, 0.08); }
-.notice.epic .ep-head { color: var(--green); font-weight: 600; }
-.notice.epic .ep-done { margin: 3px 0 0; padding-left: 2px; list-style: none; color: var(--amber-dim); font-size: 12px; }
-.notice.epic .ep-done li::before { content: "✓ "; color: var(--green); }
-.notice.epic .ep-next { margin-top: 6px; font-weight: 600; }
-.notice.epic .ep-next-label { color: var(--gold); }
-.notice.epic .ep-next .muted { font-weight: 400; }
-.notice.epic .ep-acts { display: flex; gap: 6px; margin-top: 8px; }
-.notice.epic .ep-acts button { font-size: 11.5px; padding: 3px 9px; }
+.dim-line { font-size: 10px; color: var(--dim); padding: 0 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { font-size: 10.5px; color: var(--dim); padding: 8px 2px; line-height: 1.5; }
+.empty .link { color: var(--accent); cursor: pointer; }
+body.locked .empty .link { cursor: default; }
 
-/* Visible resize grip in the bottom-right corner (frameless window) */
+/* One tracked epic: status, class, weapon; then its next step and what it needs. Rows alternate two
+   shades with a divider, and the left bar is gold while in progress, green once done. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  padding: 4px 4px 5px 6px;
+  border-left: 3px solid var(--accent);
+  cursor: pointer;
+}
+body.locked .row { cursor: default; }
+.row:nth-child(odd) { background: rgba(255, 255, 255, 0.07); }
+.row:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+.row + .row { border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.row.done { border-left-color: var(--ready); }
+body:not(.locked) .row:hover { background: rgba(255, 255, 255, 0.1); }
+.status { flex-shrink: 0; min-width: 30px; font-size: 9.5px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.row.done .status { color: var(--ready); }
+.cls { flex-shrink: 0; font-size: 9.5px; color: var(--dim); }
+.weapon { font-size: 11px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.row.done .weapon { color: var(--ready); }
+.pct { margin-left: auto; font-size: 9.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.line { flex-basis: 100%; padding-left: 14px; }
+.stage { font-size: 9px; letter-spacing: 0.5px; text-transform: uppercase; color: rgba(255, 255, 255, 0.4); }
+.step { font-size: 11px; line-height: 1.35; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  line-height: 1.5;
+  padding: 0 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+  color: var(--dim);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.chip.place { color: rgba(255, 255, 255, 0.75); }
+.chip.held { color: var(--ready); border-color: var(--ready-line); }
+.chip.get { border-style: dashed; }
+.say { font-size: 9.5px; color: var(--say); font-style: italic; }
+.warn { font-size: 9.5px; color: var(--warn); }
+
+/* --- notices: "step done" and updates, in the companion's toast-card style --- */
+#notices:empty { display: none; }
+.notice {
+  margin-bottom: 6px;
+  padding: 7px 8px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--accent-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+.notice.done { border-color: var(--ready-line); }
+.n-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.n-tag {
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 0.9;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice.done .n-tag { color: var(--ready); }
+.n-close {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.n-close:hover { border-color: var(--accent); background: rgba(217, 178, 95, 0.16); }
+.n-done { margin: 0; padding: 0; list-style: none; font-size: 11px; color: var(--ready); }
+.n-done li::before { content: "✓ "; }
+.n-next { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.n-next b { color: var(--text); font-weight: 600; }
+.n-body { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.n-body b { color: var(--text); }
+.n-btn {
+  margin-top: 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  background: transparent;
+  font-size: 11px;
+  padding: 2px 9px;
+  cursor: pointer;
+}
+.n-btn:hover { border-color: var(--accent); background: rgba(217, 178, 95, 0.16); }
+body.locked .n-close, body.locked .n-btn { display: none; }
+
+/* --- footer: interactive only --- */
+#foot {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  flex-shrink: 0;
+}
+body.locked #foot { display: none; }
+#bg { flex: 1 1 0; min-width: 24px; height: 4px; accent-color: var(--accent); }
+#text-down, #text-up {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+#text-down:disabled, #text-up:disabled { opacity: 0.35; cursor: default; }
+
+/* Resize grip (the window is frameless): unlocked only. */
 #resize-grip {
   -webkit-app-region: no-drag;
   position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 16px;
-  height: 16px;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
   cursor: nwse-resize;
-  z-index: 50;
-  /* three diagonal gold lines */
   background:
-    linear-gradient(135deg, transparent 0 45%, var(--gold-dim) 45% 55%, transparent 55%) no-repeat,
-    linear-gradient(135deg, transparent 0 62%, var(--gold-dim) 62% 72%, transparent 72%) no-repeat,
-    linear-gradient(135deg, transparent 0 79%, var(--gold-dim) 79% 89%, transparent 89%) no-repeat;
-  opacity: 0.7;
+    linear-gradient(135deg, transparent 0 50%, rgba(255, 255, 255, 0.25) 50% 58%, transparent 58% 70%, rgba(255, 255, 255, 0.25) 70% 78%, transparent 78%);
 }
-#resize-grip:hover { opacity: 1; }
+body.locked #resize-grip { display: none; }
 
+/* Scrollbars: the companion overlays' rules (no scrollbar-width / scrollbar-color, on purpose). */
+*::-webkit-scrollbar { width: 12px; height: 12px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: rgba(217, 178, 95, 0.55); }
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-button { display: none; }

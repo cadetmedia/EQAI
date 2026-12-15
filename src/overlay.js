@@ -1,168 +1,185 @@
-// Overlay panel: the next step of every tracked epic, a card when the log shows a step finished,
-// the live zone/character strip, and update banners. Talks to main only through window.api.
-const noticesEl = document.getElementById('notices');
-const trackedEl = document.getElementById('tracked');
-const MAX_NOTICES = 4;
+// Overlay panel, in the EverQuest Companion overlays' style: one row per tracked epic (status,
+// class, weapon, then the next step and what it needs), a toast-style card when the log shows a
+// step done, update notices, and the bg / text-size footer. Talks to main only through window.api.
+const $ = (id) => document.getElementById(id);
+const rowsEl = $('rows');
+const noticesEl = $('notices');
+const MAX_NOTICES = 3;
 
+const CLASS_ABBR = {
+  Bard: 'BRD', Beastlord: 'BST', Berserker: 'BER', Cleric: 'CLR', Druid: 'DRU', Enchanter: 'ENC',
+  Magician: 'MAG', Monk: 'MNK', Necromancer: 'NEC', Paladin: 'PAL', Ranger: 'RNG', Rogue: 'ROG',
+  'Shadow Knight': 'SHD', Shaman: 'SHM', Warrior: 'WAR', Wizard: 'WIZ',
+};
 const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const bare = (spec) => String(spec).split('|')[0].trim();
+const isLocked = () => document.body.classList.contains('locked');
 
 /** Build an element; text is always added as text, never parsed as HTML. */
 function el(tag, cls, ...kids) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
-  for (const k of kids.flat()) if (k != null && k !== false) n.append(k);
+  for (const k of kids.flat()) if (k != null && k !== false && k !== '') n.append(k);
   return n;
 }
-function button(label, onClick, cls) {
-  const b = el('button', cls || null, label);
-  b.addEventListener('click', onClick);
-  return b;
-}
+function onClick(node, fn) { node.addEventListener('click', fn); return node; }
 
 // ---------------------------------------------------------------------------
-// Step details shared by the tracked cards and the "step done" cards
+// Rows: one per tracked epic
 // ---------------------------------------------------------------------------
-function stepDetails(n) {
-  const out = [];
+function chipsFor(n) {
+  const chips = [];
   const where = [n.zone, n.loc ? `loc ${n.loc}` : null].filter(Boolean).join(' · ');
-  if (where) out.push(el('div', 'ep-line', '📍 ', el('b', null, where)));
-  const who = asList(n.npc).map((x) => `🗣 ${x}`)
-    .concat(asList(n.mob).map((x) => `⚔ ${x}${n.lvl ? ` (L${n.lvl})` : ''}`));
-  if (who.length) out.push(el('div', 'ep-line', who.join('   ')));
-  const bring = (n.gives || []).map((g) => `${g.have ? '✓' : '✗'} ${g.label}`);
-  if (bring.length) out.push(el('div', 'ep-line', 'Bring: ', el('b', null, bring.join(', '))));
-  const gets = asList(n.get).map(bare);
-  if (gets.length) out.push(el('div', 'ep-line', 'You get: ', el('b', null, gets.join(', '))));
-  if (n.say) out.push(el('div', 'ep-say', `Say: ${n.say}`));
-  if (n.warn) out.push(el('div', 'ep-warn', `⚠ ${n.warn}`));
-  if (n.note) out.push(el('div', 'ep-line', n.note));
-  return out;
+  if (where) chips.push(el('span', 'chip place', where));
+  for (const npc of asList(n.npc)) chips.push(el('span', 'chip place', `→ ${npc}`));
+  for (const mob of asList(n.mob)) chips.push(el('span', 'chip place', `⚔ ${mob}${n.lvl ? ` L${n.lvl}` : ''}`));
+  for (const g of n.gives || []) chips.push(el('span', `chip${g.have ? ' held' : ''}`, `${g.have ? '✓ ' : ''}${g.count > 1 ? `${g.count}× ` : ''}${g.label}`));
+  for (const spec of asList(n.get)) chips.push(el('span', 'chip get', `+ ${bare(spec)}`));
+  return chips;
 }
 
-// ---------------------------------------------------------------------------
-// Tracked epics: always-visible next step
-// ---------------------------------------------------------------------------
-function renderTracked(list) {
-  trackedEl.textContent = '';
+function renderRows(list) {
+  rowsEl.textContent = '';
   const rows = list || [];
+  const done = rows.filter((x) => x.complete).length;
+  $('tail').textContent = rows.length ? `${done}/${rows.length}` : '';
   if (!rows.length) {
-    trackedEl.append(el('div', 'empty',
-      el('div', 'empty-title', 'No epic tracked yet'),
-      el('div', null, 'Open Epic Quests and star (☆) your class epic. Its next step shows here, and a card pops up each time your log shows a step done.'),
-      button('⚔ Open Epic Quests', () => window.api.openEpics(), 'primary')));
+    rowsEl.append(el('div', 'empty',
+      'No tracked epic. ',
+      onClick(el('span', 'link', 'Open Epic Quests'), () => { if (!isLocked()) window.api.openEpics(); }),
+      ' and star (☆) your class epic: its next step shows here, and a card pops up when your log shows a step done.'));
     return;
   }
   for (const x of rows) {
-    const card = el('div', `track${x.complete ? ' complete' : ''}`);
-    const head = el('div', 'tr-head',
-      el('span', 'tr-cls', `⚔ ${x.className}`),
-      el('span', 'tr-pct', x.complete ? 'complete' : `${x.progress.done}/${x.progress.total} · ${x.progress.pct}%`));
-    const bar = el('div', 'tr-bar', el('span'));
-    bar.firstChild.style.width = `${x.progress.pct}%`;
-    card.append(head, bar);
-    if (x.complete) {
-      card.append(el('div', 'tr-next', 'Epic complete. Grats!'));
-    } else if (x.next) {
-      card.append(el('div', 'tr-stage', x.next.stage), el('div', 'tr-next', x.next.t), ...stepDetails(x.next));
+    const row = el('div', `row${x.complete ? ' done' : ''}`,
+      el('span', 'status', x.complete ? 'DONE' : `${x.progress.done}/${x.progress.total}`),
+      el('span', 'cls', CLASS_ABBR[x.className] || x.className),
+      el('span', 'weapon', (x.weapons || [x.epicName]).join(' / ')),
+      x.complete ? null : el('span', 'pct', `${x.progress.pct}%`));
+    if (!x.complete && x.next) {
+      const n = x.next;
+      row.append(...[
+        el('div', 'line stage', n.stage),
+        el('div', 'line step', n.t),
+        el('div', 'line chips', chipsFor(n)),
+        n.say ? el('div', 'line say', `Say: ${n.say}`) : null,
+        n.warn ? el('div', 'line warn', `⚠ ${n.warn}`) : null,
+      ].filter(Boolean));
     }
-    card.addEventListener('click', (e) => { if (!e.target.closest('button')) window.api.openEpics(x.epicId); });
-    card.title = 'Open this epic';
-    trackedEl.append(card);
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', `Open the ${x.className} epic`);
+    onClick(row, () => { if (!isLocked()) window.api.openEpics(x.epicId); });
+    rowsEl.append(row);
   }
 }
-window.api.onEpicNext(renderTracked);
-window.api.getEpicNext().then(renderTracked).catch(() => renderTracked([]));
+window.api.onEpicNext(renderRows);
+window.api.getEpicNext().then(renderRows).catch(() => renderRows([]));
 
 // ---------------------------------------------------------------------------
-// "Step done" cards
+// Notices (toast cards)
 // ---------------------------------------------------------------------------
-function addNotice(card) {
-  noticesEl.prepend(card);
-  while (noticesEl.querySelectorAll('.notice.epic').length > MAX_NOTICES) {
-    const all = noticesEl.querySelectorAll('.notice.epic');
-    all[all.length - 1].remove();
-  }
-  document.getElementById('main').scrollTop = 0;
-}
-function dismissible(card) {
-  const x = button('✕', () => card.remove(), 'close');
-  x.title = 'Dismiss';
-  card.append(x);
+function notice(kind, tag, ...body) {
+  const card = el('div', `notice ${kind}`);
+  const close = onClick(el('button', 'n-close', '✕'), () => card.remove());
+  close.setAttribute('aria-label', 'Dismiss');
+  card.append(el('div', 'n-head', el('span', 'n-tag', tag), close), ...body.filter(Boolean));
   return card;
+}
+function pushNotice(card) {
+  noticesEl.prepend(card);
+  const all = noticesEl.querySelectorAll('.notice.done');
+  for (let i = MAX_NOTICES; i < all.length; i++) all[i].remove();
+  $('content').scrollTop = 0;
 }
 
 window.api.onEpicProgress((p) => {
-  const card = el('div', 'notice epic');
-  const head = p.complete
-    ? `${p.className} epic complete! Grats!`
-    : p.stagesDone.length
-      ? `${p.className}: section done (${p.stagesDone.join(', ')})`
-      : `${p.className}: step done`;
-  card.append(el('div', 'ep-head', `✓ ${head}`));
-  const done = el('ul', 'ep-done');
-  for (const d of p.done.slice(0, 4)) done.append(el('li', null, d.t));
-  if (p.done.length > 4) done.append(el('li', null, `…and ${p.done.length - 4} more`));
-  card.append(done);
-  // The full details of the next step are on the epic's card below; one line is enough here.
-  if (p.next) card.append(el('div', 'ep-next', el('span', 'ep-next-label', 'Next: '), p.next.t, p.next.zone ? el('span', 'muted', ` · ${p.next.zone}`) : null));
-  card.append(el('div', 'ep-acts', button('Open Epics', () => window.api.openEpics(p.epicId))));
-  addNotice(dismissible(card));
+  const tag = p.complete
+    ? `${p.className} epic complete`
+    : p.stagesDone.length ? `${p.className} · section done` : `${p.className} · step done`;
+  const done = el('ul', 'n-done');
+  for (const d of p.done.slice(0, 3)) done.append(el('li', null, d.t));
+  if (p.done.length > 3) done.append(el('li', null, `and ${p.done.length - 3} more`));
+  const next = p.complete ? el('div', 'n-next', el('b', null, 'Grats!'))
+    : p.next ? el('div', 'n-next', 'Next: ', el('b', null, p.next.t), p.next.zone ? ` · ${p.next.zone}` : '') : null;
+  pushNotice(notice('done', tag, done, next, onClick(el('button', 'n-btn', 'Open'), () => window.api.openEpics(p.epicId))));
 });
 
 // ---------------------------------------------------------------------------
-// Live EQ-log context strip (zone / character)
+// Character and zone, from the log
 // ---------------------------------------------------------------------------
-const logbar = document.getElementById('logbar');
-function renderLog(c) {
-  if (!c || !c.connected) { logbar.classList.add('hidden'); return; }
-  const bits = [];
-  if (c.zone) bits.push(`📍 ${c.zone}`);
-  if (c.character) bits.push(`🧙 ${c.character}${c.level ? ` · L${c.level}` : ''}`);
-  logbar.textContent = bits.length ? bits.join('    ') : '📜 Log connected';
-  logbar.classList.remove('hidden');
+function renderContext(c) {
+  const line = $('context');
+  if (!c || !c.connected || (!c.character && !c.zone)) { line.classList.add('hidden'); return; }
+  line.textContent = [c.character && `${c.character}${c.level ? ` · L${c.level}` : ''}`, c.zone].filter(Boolean).join(' · ');
+  line.classList.remove('hidden');
 }
-window.api.onLogContext(renderLog);
-window.api.getLogContext().then(renderLog).catch(() => {});
+window.api.onLogContext(renderContext);
+window.api.getLogContext().then(renderContext).catch(() => {});
 
 // ---------------------------------------------------------------------------
-// Title bar buttons
+// Header controls: open epics, settings, lock
 // ---------------------------------------------------------------------------
-document.getElementById('btn-epics').addEventListener('click', () => window.api.openEpics());
-document.getElementById('btn-settings').addEventListener('click', () => window.api.openSettings());
-
-// Transparency slider: fades the panel background (text stays readable). Remembered per machine.
-const opacityPop = document.getElementById('opacity-pop');
-const opacityRange = document.getElementById('opacity-range');
-function applyPanelAlpha(pct) {
-  const alpha = Math.max(15, Math.min(100, pct)) / 100;
-  document.documentElement.style.setProperty('--panel-alpha', String(alpha));
-}
-try {
-  const saved = localStorage.getItem('panelOpacity');
-  if (saved) { opacityRange.value = saved; applyPanelAlpha(Number(saved)); }
-} catch { /* ignore */ }
-document.getElementById('btn-opacity').addEventListener('click', () => opacityPop.classList.toggle('hidden'));
-opacityRange.addEventListener('input', () => {
-  applyPanelAlpha(Number(opacityRange.value));
-  try { localStorage.setItem('panelOpacity', opacityRange.value); } catch { /* ignore */ }
+onClick($('btn-epics'), () => window.api.openEpics());
+onClick($('btn-settings'), () => window.api.openSettings());
+onClick($('btn-lock'), () => window.api.toggleClickThrough());
+window.api.onClickThroughState((on) => {
+  document.body.classList.toggle('locked', !!on);
+  const pin = $('btn-lock');
+  pin.textContent = on ? '🔓' : '📌';
+  pin.setAttribute('aria-label', on ? 'Unlock (interactive)' : 'Lock (click-through)');
+  pin.classList.toggle('on', !!on);
+  if (!on) document.body.classList.remove('hovering');
+});
+// Locked, the window ignores clicks but still sees the pointer: over the header it takes the
+// mouse back so the unlock pin can be pressed (Ctrl+Shift+X works from anywhere too).
+const head = $('head');
+head.addEventListener('mouseenter', () => {
+  if (!isLocked()) return;
+  document.body.classList.add('hovering');
+  window.api.captureMouse(true);
+});
+head.addEventListener('mouseleave', () => {
+  if (!isLocked()) return;
+  document.body.classList.remove('hovering');
+  window.api.captureMouse(false);
 });
 
-// Click-through: mouse events pass to the game. Main owns the state and also has a global
-// hotkey (Ctrl+Shift+X) so it can never trap the user.
-const ctBtn = document.getElementById('btn-clickthrough');
-ctBtn.addEventListener('click', () => window.api.toggleClickThrough());
-ctBtn.title = 'Toggle click-through (Ctrl+Shift+X to undo if the panel stops responding)';
-window.api.onClickThroughState((on) => ctBtn.classList.toggle('active', !!on));
+// ---------------------------------------------------------------------------
+// Footer: background opacity and text size, remembered on this PC
+// ---------------------------------------------------------------------------
+const TEXT_MIN = 0.8;
+const TEXT_MAX = 1.6;
+const TEXT_STEP = 0.1;
+function load(key, fallback) {
+  try { const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v > 0 ? v : fallback; } catch { return fallback; }
+}
+function save(key, v) { try { localStorage.setItem(key, String(v)); } catch { /* ignore */ } }
 
-// Resize grip: drag the bottom-right corner of the frameless window. Screen coordinates and
-// pointer capture keep it tracking even if the cursor leaves the window.
-const grip = document.getElementById('resize-grip');
+let bgAlpha = load('overlayBg', 0.85);
+let textScale = load('overlayTextScale', 1);
+function applyLook() {
+  bgAlpha = Math.min(1, Math.max(0.1, bgAlpha));
+  textScale = Math.round(Math.min(TEXT_MAX, Math.max(TEXT_MIN, textScale)) * 10) / 10;
+  document.documentElement.style.setProperty('--bg-alpha', String(bgAlpha));
+  document.documentElement.style.setProperty('--text-scale', String(textScale));
+  $('bg').value = String(bgAlpha);
+  $('text-down').disabled = textScale <= TEXT_MIN;
+  $('text-up').disabled = textScale >= TEXT_MAX;
+  const pct = `${Math.round(textScale * 100)}%`;
+  $('text-down').setAttribute('aria-label', `Smaller text (${pct})`);
+  $('text-up').setAttribute('aria-label', `Larger text (${pct})`);
+}
+$('bg').addEventListener('input', () => { bgAlpha = Number($('bg').value); applyLook(); save('overlayBg', bgAlpha); });
+onClick($('text-down'), () => { textScale -= TEXT_STEP; applyLook(); save('overlayTextScale', textScale); });
+onClick($('text-up'), () => { textScale += TEXT_STEP; applyLook(); save('overlayTextScale', textScale); });
+applyLook();
+
+// ---------------------------------------------------------------------------
+// Resize grip: the window is frameless, so the corner drags its size.
+// ---------------------------------------------------------------------------
+const grip = $('resize-grip');
 let resizing = false;
-let startX = 0;
-let startY = 0;
-let startW = 0;
-let startH = 0;
+let start = null;
 let pending = null;
 let rafId = 0;
 function applyResize() {
@@ -172,68 +189,52 @@ function applyResize() {
 grip.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   resizing = true;
-  startX = e.screenX;
-  startY = e.screenY;
-  startW = window.innerWidth;
-  startH = window.innerHeight;
+  start = { x: e.screenX, y: e.screenY, w: window.innerWidth, h: window.innerHeight };
   grip.setPointerCapture(e.pointerId);
-  document.body.style.userSelect = 'none';
 });
 grip.addEventListener('pointermove', (e) => {
   if (!resizing) return;
-  pending = { w: startW + (e.screenX - startX), h: startH + (e.screenY - startY) };
+  pending = { w: start.w + (e.screenX - start.x), h: start.h + (e.screenY - start.y) };
   if (!rafId) rafId = requestAnimationFrame(applyResize);
 });
 grip.addEventListener('pointerup', (e) => {
   resizing = false;
   try { grip.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-  document.body.style.userSelect = '';
 });
 
 // ---------------------------------------------------------------------------
 // Updates
 // ---------------------------------------------------------------------------
 // Portable / dev build: "update available" with a Download button.
-function showUpdateBanner(res) {
-  const card = el('div', 'notice update',
-    el('div', null, el('b', null, '⬆ Update available: '), String(res.latestLabel || ''),
-      el('span', 'muted', ` (you have ${res.currentLabel || ''})`)));
-  if (res.notes) card.append(el('div', 'muted small', res.notes));
-  if (res.url) card.append(button('⬇ Download update', () => window.api.openExternal(res.url)));
-  noticesEl.prepend(dismissible(card));
+function showUpdateAvailable(res) {
+  const body = el('div', 'n-body', el('b', null, String(res.latestLabel || '')), ` is out (you have ${res.currentLabel || ''}).`,
+    res.notes ? el('div', null, res.notes) : null);
+  const card = notice('update', 'Update available', body,
+    res.url ? onClick(el('button', 'n-btn', 'Download'), () => window.api.openExternal(res.url)) : null);
+  noticesEl.prepend(card);
 }
 
-// Installed build: one reusable banner for the silent download.
-let updBannerEl = null;
+// Installed build: one reusable card for the silent download.
+let updCard = null;
 function handleUpdateEvent(ev) {
   if (!ev || (ev.state !== 'downloading' && ev.state !== 'ready')) return; // errors show in Settings
-  if (!updBannerEl || !updBannerEl.isConnected) {
-    updBannerEl = el('div', 'notice update');
-    noticesEl.prepend(updBannerEl);
-  }
-  updBannerEl.textContent = '';
-  if (ev.state === 'downloading') {
-    updBannerEl.append(el('div', null, `⬇ Downloading update${ev.label ? ` ${ev.label}` : ''}…`));
-  } else {
-    updBannerEl.append(
-      el('div', null, el('b', null, `✅ Update ready${ev.label ? `: ${ev.label}` : ''}`), ' — restart to apply.'),
-      button('↻ Restart & install', () => window.api.installUpdate()));
-  }
+  if (updCard) updCard.remove();
+  updCard = ev.state === 'downloading'
+    ? notice('update', 'Updating', el('div', 'n-body', `Downloading${ev.label ? ` ${ev.label}` : ''}…`))
+    : notice('update', 'Update ready', el('div', 'n-body', el('b', null, ev.label || 'A new version'), ' is ready. Restart to apply.'),
+      onClick(el('button', 'n-btn', 'Restart & install'), () => window.api.installUpdate()));
+  noticesEl.prepend(updCard);
 }
 
 (async () => {
   let autoUpdate = false;
-  try {
-    const v = await window.api.getVersion();
-    document.getElementById('version').textContent = v.label;
-    autoUpdate = !!v.autoUpdate;
-  } catch { /* ignore */ }
+  try { autoUpdate = !!(await window.api.getVersion()).autoUpdate; } catch { /* ignore */ }
   if (autoUpdate) {
     window.api.onUpdateEvent(handleUpdateEvent);
   } else {
     try {
       const res = await window.api.checkUpdate();
-      if (res && res.updateAvailable) showUpdateBanner(res);
+      if (res && res.updateAvailable) showUpdateAvailable(res);
     } catch { /* silent on launch: the button in Settings reports errors */ }
   }
 })();

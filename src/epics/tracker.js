@@ -393,6 +393,7 @@ function getNextSteps() {
       epicId: e.id,
       className: e.className,
       epicName: e.name,
+      weapons: e.weapons,
       complete: r.complete,
       progress: r.progress,
       next: r.next ? describeStep(e, r.next.stageId, r.next.index, r) : null,
