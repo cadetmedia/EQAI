@@ -4,6 +4,7 @@ import SettingsIcon from '@mui/icons-material/Settings'
 import ForumIcon from '@mui/icons-material/Forum'
 import ShieldMoonIcon from '@mui/icons-material/ShieldMoon'
 import AssignmentIcon from '@mui/icons-material/Assignment'
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import BarChartIcon from '@mui/icons-material/BarChart'
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import StorefrontIcon from '@mui/icons-material/Storefront'
@@ -121,6 +122,8 @@ const GROUPS: NavGroup[] = [
       { view: 'posky', icon: <ShieldMoonIcon /> },
       // QUESTS sits under Plane of Sky, which stays its own tab (owner, 2026-12-02).
       { view: 'quests', icon: <AssignmentIcon /> },
+      // EPICS sits under Quests: the class epics, tracked the way Plane of Sky tracks its quests.
+      { view: 'epics', icon: <AutoAwesomeIcon /> },
       // THE SPELLS AREA is research too: what exists, what a mote buys and what you ought to have
       // up. Its log-side counterpart, Buffs, is what is on you RIGHT NOW and sits under Stats/Data.
       // The row is named for the AREA rather than for its landing view — see `NavRow.label`.

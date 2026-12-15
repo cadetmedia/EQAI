@@ -16,6 +16,8 @@ export interface QuestNavRowProps {
   originLabel?: string
   onOrigin?: () => void
   onList: () => void
+  /** the list's name on its button ("Quests"; the Epics tab's hub says "Epics") */
+  listLabel?: string
   onBack: () => void
   onForward: () => void
   onOpenPlan: () => void
@@ -38,7 +40,7 @@ export function QuestNavRow(p: QuestNavRowProps): JSX.Element | null {
         </Button>
       )}
       {!onList && <Button size="small" color="secondary" onClick={p.onList} data-testid="quests-to-list" sx={{ textTransform: 'none' }}>
-        ← Quests
+        ← {p.listLabel ?? 'Quests'}
       </Button>}
       {prev !== undefined && (
         <Button size="small" variant="outlined" color="inherit" onClick={p.onBack} title="Alt+Left" data-testid="quests-hist-back" sx={PILL}>

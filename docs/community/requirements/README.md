@@ -94,7 +94,7 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | pet-rules.md | Which mobs are pets and group members | `combat` |
 | preferences.md | Preferences screens | `preferences` |
 | quest-wiki-links.md | Wiki links for quests | `posky`, `loot`, `mobs` |
-| quests.md | Quests area (Quests tab, epics, steps, quest overlay) | `quests` |
+| quests.md | Quests area (Quests tab, Epics tab, steps, quest overlay) | `quests`, `epics` |
 | raid-targets.md | Raid Targets tab | `bosses` |
 | reincarnation-leveling.md | Reincarnation stats in Leveling | `leveling` |
 | respawn-alert.md | Alert before respawn | `alerts` |

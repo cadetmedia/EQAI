@@ -19,6 +19,10 @@ export type View =
   | 'posky'
   // QUESTS (plans/2026-12-01-quests.md): any wiki quest page, where to start, what to fetch.
   | 'quests'
+  // EPICS (owner, 2026-12-15): the class epics on one page, the way Plane of Sky lists its quests:
+  // each epic's progress, its next step and where, and what is still to get with who drops it. A
+  // second door into the Quests tab's own pages (features/quests/EpicsHub.tsx).
+  | 'epics'
   | 'alerts'
   | 'leveling'
   // SKILLS (fork #6, 2026-11-19): every skill the log has seen go up, at its newest level.
@@ -134,6 +138,7 @@ export const VIEW_LABELS: Record<View, string> = {
   unlocks: 'Unlocks',
   posky: 'Plane of Sky',
   quests: 'Quests',
+  epics: 'Epics',
   alerts: 'Alerts',
   leveling: 'Leveling',
   skills: 'Skills',
@@ -193,7 +198,7 @@ export const SPELL_AREA_LABEL = 'Spells'
  * is one word here. Kept out of `VIEW_LABELS` on purpose: a drill's Back button says "Back to
  * Quests", and the Overlays menu, Preferences and What's new keep the plain name too.
  */
-export const BETA_VIEWS: readonly View[] = ['quests', 'collections', 'pets', 'chat']
+export const BETA_VIEWS: readonly View[] = ['quests', 'epics', 'collections', 'pets', 'chat']
 
 /** Is this tab marked beta in the nav? */
 export function isBetaView(view: View): boolean {
@@ -212,6 +217,7 @@ const KNOWN_VIEWS: View[] = [
   'unlocks',
   'posky',
   'quests',
+  'epics',
   'alerts',
   'leveling',
   'skills',

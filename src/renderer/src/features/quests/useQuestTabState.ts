@@ -17,7 +17,11 @@ import { navArrive, navBack, navForward, navGo, sameRoute, sanitizeRoute, type Q
 import { PAGE_ROWS } from './QuestBrowse'
 import { useRestored, useViewPart } from '../../lib/useViewHistory'
 
-const ROUTE_KEY = 'eq.quests.route'
+/** Which tab the state is for: the Quests tab, or the Epics tab (the same pages, opened on the epic hub). Each
+ *  keeps its own route, trail and scroll, so going between the two tabs finds each as it was left. */
+export type QuestTabScope = 'quests' | 'epics'
+
+const routeKey = (scope: QuestTabScope): string => `eq.${scope}.route`
 
 type PageState = Readonly<Record<string, unknown>>
 
@@ -29,7 +33,7 @@ interface Session {
   limit: number
 }
 
-let session: Session | null = null
+const sessions: Partial<Record<QuestTabScope, Session>> = {}
 
 function readJson(key: string): unknown {
   try {
@@ -93,11 +97,11 @@ function useScrollMemory(root: RefObject<HTMLElement | null>, ready: boolean, fi
   return { last, pending }
 }
 
-export function useQuestTabState(root: RefObject<HTMLElement | null>, ready: boolean): QuestTabState {
+export function useQuestTabState(root: RefObject<HTMLElement | null>, ready: boolean, scope: QuestTabScope = 'quests'): QuestTabState {
   // the history entry Back or Forward returned to, else the session's own copy, else storage
-  const restored = useRestored<Session>('quests', 'tab')
-  const [start] = useState(() => restored ?? session)
-  const [nav, setNav] = useState<QuestNav>(() => start?.nav ?? { route: sanitizeRoute(readJson(ROUTE_KEY)), back: [], fwd: [] })
+  const restored = useRestored<Session>(scope, 'tab')
+  const [start] = useState(() => restored ?? sessions[scope] ?? null)
+  const [nav, setNav] = useState<QuestNav>(() => start?.nav ?? { route: sanitizeRoute(readJson(routeKey(scope))), back: [], fwd: [] })
   const [pageState, setPageState] = useState<PageState>(() => start?.pageState ?? {})
   const [filters, setFiltersState] = useState<QuestFilters>(() => sanitizeQuestFilters(readJson(QUEST_FILTERS_KEY)))
   const [limit, setLimit] = useState(() => start?.limit ?? PAGE_ROWS)
@@ -108,14 +112,14 @@ export function useQuestTabState(root: RefObject<HTMLElement | null>, ready: boo
   useEffect(() => {
     now.current = { nav, pageState, limit }
   }, [nav, pageState, limit])
-  useEffect(() => writeJson(ROUTE_KEY, nav.route), [nav.route])
+  useEffect(() => writeJson(routeKey(scope), nav.route), [scope, nav.route])
   useEffect(
     () => () => {
-      session = { ...now.current, scroll: last.current, listScroll: listScroll.current }
+      sessions[scope] = { ...now.current, scroll: last.current, listScroll: listScroll.current }
     },
-    [last]
+    [last, scope]
   )
-  useViewPart('quests', 'tab', (): Session => ({ ...now.current, scroll: last.current, listScroll: listScroll.current }))
+  useViewPart(scope, 'tab', (): Session => ({ ...now.current, scroll: last.current, listScroll: listScroll.current }))
 
   const apply = useCallback(
     (next: QuestNav, state: PageState, scroll: number) => {

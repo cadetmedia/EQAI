@@ -26,11 +26,14 @@ import { useQuestTabProgress, type QuestTabProgress } from './questProgressSeam'
 import { useQuestSidePanel } from './useQuestPanel'
 import { takeQuestStep } from './questStepPark'
 import { QuestContextProviders, useQuestLinks, useQuestPageContexts, type QuestDoors } from './questContexts'
-import { useQuestTabState, type QuestTabState } from './useQuestTabState'
+import { useQuestTabState, type QuestTabScope, type QuestTabState } from './useQuestTabState'
+import { EPICS_HUB_LABEL, EpicsHub } from './EpicsHub'
 import { useQuestEvidenceServed } from './useQuestEvidence'
 import { LogStillReadingNote } from '../../components/LogReadInline'
 
 export interface QuestsViewProps extends QuestDoors {
+  /** the Quests tab, or the Epics tab: the same pages opened on the epic hub (EpicsHub.tsx) instead of the list */
+  scope?: QuestTabScope
   /** the app's Back contract: set when another tab's link opened a quest here */
   nav?: NavBack
   /** a quest page another tab asked for (`appRouting.openQuestPage`) */
@@ -103,10 +106,11 @@ interface BodyProps {
   myClasses: readonly ClassAbbr[]
   rg: RouteGraph | null
   onOpenNode: (key: string) => void
+  scope: QuestTabScope
 }
 
 /** What the route puts on screen below the nav row. */
-function RouteBody({ data, tab, prog, links, myClasses, rg, onOpenNode }: BodyProps): JSX.Element {
+function RouteBody({ data, tab, prog, links, myClasses, rg, onOpenNode, scope }: BodyProps): JSX.Element {
   const route = tab.nav.route
   const openPlan = (): void => tab.go({ kind: 'plan' })
   if (route.kind === 'plan') {
@@ -151,6 +155,7 @@ function RouteBody({ data, tab, prog, links, myClasses, rg, onOpenNode }: BodyPr
       />
     )
   }
+  if (scope === 'epics') return <EpicsHub data={data} prog={prog} links={links} myClasses={myClasses} />
   return (
     <QuestBrowse
       data={data}
@@ -182,7 +187,9 @@ function RouteBody({ data, tab, prog, links, myClasses, rg, onOpenNode }: BodyPr
 export default function QuestsView(props: QuestsViewProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null)
   const data = useQuestData()
-  const tab = useQuestTabState(rootRef, !data.loading)
+  const scope = props.scope ?? 'quests'
+  const tab = useQuestTabState(rootRef, !data.loading, scope)
+  const listName = scope === 'epics' ? EPICS_HUB_LABEL : 'Quests'
   const prog = useQuestTabProgress(data)
   const evidenceServed = useQuestEvidenceServed()
   const myClasses = useMyClasses()
@@ -207,7 +214,7 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
   useEffect(() => {
     setFullItem(null)
   }, [route])
-  const nameOf = (s: QuestSnapshot): string => (s.route.kind === 'quest' ? (data.byPage.get(s.route.page)?.name ?? s.route.page) : s.route.kind === 'plan' ? 'Plan' : 'Quests')
+  const nameOf = (s: QuestSnapshot): string => (s.route.kind === 'quest' ? (data.byPage.get(s.route.page)?.name ?? s.route.page) : s.route.kind === 'plan' ? 'Plan' : listName)
   const ctx = useQuestPageContexts({ data, prog, rg, panel, pageState: tab.pageState, patchPageState: tab.patchPageState, evidenceServed })
   const nodeCtx = ctx.nodeCtx
   return (
@@ -219,6 +226,7 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
           planCount={prog.progress.plan.length}
           originLabel={appNav?.origin?.label}
           onOrigin={appNav?.origin == null ? undefined : () => void originBack()}
+          listLabel={listName}
           onList={() => tab.go(BROWSE)}
           onBack={() => void tab.back()}
           onForward={() => void tab.forward()}
@@ -226,7 +234,7 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
         />
         {/* the log's ticks are still coming: unticked steps are not final (owner, 2026-12-05) */}
         <LogStillReadingNote served={evidenceServed} />
-        {data.loading || data.error !== undefined ? <Loading error={data.error} /> : <RouteBody data={data} tab={tab} prog={prog} links={links} myClasses={myClasses} rg={rg} onOpenNode={openNode} />}
+        {data.loading || data.error !== undefined ? <Loading error={data.error} /> : <RouteBody data={data} tab={tab} prog={prog} links={links} myClasses={myClasses} rg={rg} onOpenNode={openNode} scope={scope} />}
         {panel !== null && <QuestSidePanel target={panel} data={data} links={links} onClose={closePanel} onFullItem={setFullItem} {...(nodeCtx === undefined ? {} : { nodeCtx })} />}
         {fullItem !== null && <ItemDrillDown item={fullItem} onClose={() => setFullItem(null)} onOpenLoot={props.onOpenLoot} />}
       </Box>

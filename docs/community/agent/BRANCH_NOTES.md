@@ -4579,6 +4579,29 @@ Traps
 - Names join by `questCountKey` (`questFilterWarnings.ts`), so `+N` merged names and punctuation
   variants meet the plan's spelling. Needs come from the existing `questPlanItemNeeds`.
 
+## Epics tab (requirements/quests.md 2026-12-15, plan F5.6) - built 2026-12-15, proven in e2e only
+
+- What: a sidebar row "Epics" under Quests (view `epics`, marked beta like Quests). It is the Quests tab's
+  own view (`QuestsView` with `scope: 'epics'`, mounted by `QuestsTab`) whose list route draws the epic hub
+  (`features/quests/EpicsHub.tsx`) instead of the quest list. Opening an epic is the Quests tab's quest page,
+  graph, side panel and plan, in this tab; "← Epics" returns to the hub.
+- Its own route and trail: `useQuestTabState(root, ready, scope)` keeps `eq.epics.route` and a session copy
+  per scope, and the view-history part is `epics`/`tab`. The two tabs never share a route. A link from
+  another tab (`openQuestPage`) still lands in the Quests tab; the Epics tab takes no focus props.
+- The cards are pure (`shared/quests/questEpics.ts`): `epicQuests` (every `isEpicQuest` page, the class
+  epics first, then the side pages such as Stanos' Head), `epicCard` over the epic's own graph (built as the
+  quest page builds it: same progress, evidence, `combineYields`, default open state, no plan), and
+  `epicHubView` (only mine, or all with mine first; steps done since the last look).
+- "Steps done" counts every node of the epic's graph that is neither todo nor ready (`questPlanStats`'
+  rule); the epic is done when its quest root is. Still to get is `questStillToGet` for that page, a kill
+  row naming its mob apart so the row links the NPC panel.
+- The news line: `eq.epics.seen` holds each epic's steps done from the last visit, written only once
+  progress has loaded (the zeros of an unread log are no news). An epic that moved on says so at the top
+  with its next step and where, and its row carries "+n done" until the next visit.
+- The filter: "My classes" (default) or "All epics", `eq.epics.show`; hidden when no class is known.
+- Not built: the epic keep list's fold stays on the Quests Plan page (F5.6 says it could move here).
+  Not seen in game; e2e `tests/e2e/epics.e2e.mts`.
+
 ## Epic keep list (requirements/quests.md, plan F5.5) - built 2026-12-04, proven in e2e only
 
 - What: the quest item warnings (Keep / Offer / Lost) and the Plan page's /advl Sell box also cover
