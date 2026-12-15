@@ -42,8 +42,8 @@ test('a beta row is named "Quests, beta" and reads "Quests (beta)"; any other ro
   assert.equal(navRowTip('Maps', false), 'Maps')
 })
 
-test('Quests, Collections and Pets are the beta tabs; Gear and Spells stay unmarked (owner, 2026-11-28; Pets 2026-12-04)', () => {
-  assert.deepEqual(betaViews(), ['quests', 'collections', 'pets', 'chat'])
+test('Quests, Epics, Collections and Pets are the beta tabs; Gear and Spells stay unmarked (owner, 2026-11-28; Pets 2026-12-04; Epics 2026-12-15)', () => {
+  assert.deepEqual(betaViews(), ['quests', 'epics', 'collections', 'pets', 'chat'])
   // "everything's beta lol": the 2026-11-28 removal still holds for the two it named.
   assert.ok(!betaViews().includes('gear') && !betaViews().includes('spells'))
 })
