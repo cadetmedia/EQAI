@@ -28,6 +28,25 @@ contextBridge.exposeInMainWorld('api', {
   installUpdate: () => ipcRenderer.send('update:install'),
   onUpdateEvent: (cb) => ipcRenderer.on('update:event', (_e, ev) => cb(ev)),
 
+  // Epic tracker
+  openEpics: (epicId) => ipcRenderer.send('overlay:open-epics', epicId),
+  getEpicData: () => ipcRenderer.invoke('epics:data'),
+  getEpicState: () => ipcRenderer.invoke('epics:state'),
+  getEpicNext: () => ipcRenderer.invoke('epics:next'),
+  setEpicStep: (key, value) => ipcRenderer.invoke('epics:set-step', { key, value }),
+  setEpicStage: (epicId, stageId, value) => ipcRenderer.invoke('epics:set-stage', { epicId, stageId, value }),
+  trackEpic: (epicId, on) => ipcRenderer.invoke('epics:track', { epicId, on }),
+  selectEpicCharacter: (id) => ipcRenderer.invoke('epics:select-character', id),
+  rescanEpics: () => ipcRenderer.invoke('epics:rescan'),
+  resetEpicTicks: () => ipcRenderer.invoke('epics:reset-manual'),
+  importInventory: () => ipcRenderer.invoke('epics:import-inventory'),
+  askAboutEpic: (text) => ipcRenderer.send('epics:ask', text),
+  onEpicState: (cb) => ipcRenderer.on('epics:state', (_e, s) => cb(s)),
+  onEpicNext: (cb) => ipcRenderer.on('epics:next', (_e, n) => cb(n)),
+  onEpicProgress: (cb) => ipcRenderer.on('epics:progress', (_e, p) => cb(p)),
+  onEpicFocus: (cb) => ipcRenderer.on('epics:focus', (_e, id) => cb(id)),
+  onOverlayAsk: (cb) => ipcRenderer.on('overlay:ask', (_e, text) => cb(text)),
+
   // Selector window
   getSelectorImage: () => ipcRenderer.invoke('selector:image'),
   submitSelection: (rect) => ipcRenderer.send('selector:done', rect),

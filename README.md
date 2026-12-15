@@ -32,6 +32,10 @@ On first launch Windows SmartScreen will warn (the app is unsigned) → click
 - 🧭 **Live log context** — reads your EQ log (`/log on`) to know your zone, character
   and recent kills/loot, so you can just ask "what camps **here**?" (no injection, no
   memory reads — log file only).
+- ⚔ **Epic quest tracker** — all 16 class epics (1.0), step by step. It reads your log
+  (loot, NPC hand-outs, trades, kills) and your `/outputfile inventory` export to tick
+  steps off by itself, and shows the mobs you still need and the items you still lack.
+  When you finish a step, the overlay tells you what's next, where, and who to see.
 - ⚡ **Local answer cache** — repeat questions are instant and free; eqlwiki page data
   can ground answers for accuracy.
 - ⬆ **Auto-updates** — checks on every launch; the installer updates silently.
@@ -44,6 +48,40 @@ On first launch Windows SmartScreen will warn (the app is unsigned) → click
 | ![EQAI overlay answering a question, with live zone context and cited sources](docs/screenshots/overlay.png) | ![EQAI welcome / connect-your-account screen](docs/screenshots/welcome.png) | ![EQAI settings: provider, trusted sources, log folder](docs/screenshots/settings.png) |
 
 *The overlay floats over the game; the green strip shows live context read from your EQ log, and every answer is tagged **trusted**/**outside** with its sources.*
+
+### Epic quests
+
+![Epic Quests window: the next step, notes and the walkthrough with steps ticked from the log](docs/screenshots/epics.png)
+
+Open it with **⚔** in the overlay's title bar. Every epic has its own page:
+
+- **Next step**: what to do, the zone, the NPC or mob, what to bring (✓ once you have it)
+  and what you get, plus anything to say and any warnings.
+- **Walkthrough**: every section and step. Steps tick themselves when your log shows them
+  (a trade with the right NPC, the item looted or handed to you, the mob slain). You can
+  tick or untick any step by hand, and that always wins.
+- **Items needed** and **Mob targets**: what's still missing, and the named mobs that drop
+  it, grouped by zone.
+
+Star (☆) an epic to **track** it. Tracked epics show their next step in a strip at the top of
+the overlay, and a card pops up when you finish a step or a section:
+
+<img src="docs/screenshots/epics-overlay.png" alt="Overlay card: Bard epic step done, with the next step, where, who and what to bring" width="320">
+
+How it knows:
+
+- The first time, it reads your whole log history quietly (no pop-ups for old progress),
+  then follows new lines live. Progress is saved per character.
+- Type `/outputfile inventory` in game now and then. The tracker picks up the
+  `<Name>_<server>-Inventory.txt` file next to your Logs folder, so items you already
+  hold count too, even ones looted before you turned `/log` on. The footer button loads
+  one by hand.
+- An epic is tracked by itself when you hand something to one of its NPCs.
+
+The walkthroughs are adapted from the [EverQuest Legends Wiki](https://eqlwiki.com/) class
+epic pages ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Most pages are
+the classic walkthrough, so check in game. The data lives in `src/epics/data/`, one file per
+class; see its README to fix a step. Run `npm test` after editing it.
 
 ---
 

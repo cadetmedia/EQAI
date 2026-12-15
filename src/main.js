@@ -66,12 +66,34 @@ function startLogReader() {
   logReader.start(dir, (c) => {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('log:context', c);
   });
+  startEpicTracker(dir);
+}
+
+// --- Epic tracker --------------------------------------------------------------
+// Reads the same logs (all history once, then live) and works out each epic's progress.
+let unhookEpicLogs = null;
+function sendTo(win, channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+function startEpicTracker(dir) {
+  if (!unhookEpicLogs) unhookEpicLogs = logReader.onFileChange((file) => epicTracker.onFileChanged(file));
+  epicTracker.start({
+    storeDir: path.join(app.getPath('userData'), 'epics'),
+    logDir: dir,
+    onState: (state) => {
+      sendTo(epicsWin, 'epics:state', state);
+      sendTo(overlayWin, 'epics:next', epicTracker.getNextSteps());
+    },
+    // A tracked epic moved forward: the overlay shows what was done and what comes next.
+    onProgress: (p) => sendTo(overlayWin, 'epics:progress', p),
+  });
 }
 
 const { loadSettings, saveSettings } = require('./settings-store');
 const { askAI, testProvider, listModels } = require('./ai');
 const { friendlyLabel, compareVersions } = require('./version');
 const logReader = require('./log-reader');
+const epicTracker = require('./epics/tracker');
 const knowledge = require('./knowledge');
 const { autoUpdater } = require('electron-updater');
 
@@ -84,6 +106,7 @@ const CAN_AUTO_UPDATE = app.isPackaged && !IS_PORTABLE;
 let overlayWin = null;
 let settingsWin = null;
 let selectorWin = null;
+let epicsWin = null;
 
 // Use remembered bounds only if they still fall on a visible display.
 function savedOverlayBounds() {
@@ -169,6 +192,50 @@ function openSettings() {
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
+}
+
+// --- Epics window ------------------------------------------------------------
+function openEpics(focusEpicId) {
+  if (epicsWin && !epicsWin.isDestroyed()) {
+    if (epicsWin.isMinimized()) epicsWin.restore();
+    epicsWin.show();
+    epicsWin.focus();
+    if (focusEpicId) epicsWin.webContents.send('epics:focus', focusEpicId);
+    return;
+  }
+  const b = loadSettings().epicsBounds;
+  const onScreen = b && typeof b.x === 'number' && screen.getAllDisplays().some((d) => {
+    const w = d.workArea;
+    return b.x + 40 >= w.x && b.y + 20 >= w.y && b.x + 40 <= w.x + w.width && b.y + 20 <= w.y + w.height;
+  });
+  epicsWin = new BrowserWindow({
+    width: b && b.width ? Math.max(640, b.width) : 980,
+    height: b && b.height ? Math.max(420, b.height) : 720,
+    ...(onScreen ? { x: b.x, y: b.y } : {}),
+    minWidth: 640,
+    minHeight: 420,
+    title: 'EQAI — Epic Quests',
+    backgroundColor: '#0b0b0d',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  epicsWin.setMenuBarVisibility(false);
+  epicsWin.loadFile(path.join(__dirname, 'epics.html'), focusEpicId ? { hash: focusEpicId } : undefined);
+  enableClipboard(epicsWin);
+  hardenWindow(epicsWin);
+  let t = null;
+  const remember = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (epicsWin && !epicsWin.isDestroyed()) saveSettings({ epicsBounds: epicsWin.getBounds() });
+    }, 500);
+  };
+  epicsWin.on('moved', remember);
+  epicsWin.on('resize', remember);
+  epicsWin.on('closed', () => { epicsWin = null; });
 }
 
 // --- Screen capture + region select -----------------------------------------
@@ -312,6 +379,33 @@ ipcMain.handle('dialog:pick-folder', async () => {
 });
 
 ipcMain.handle('capture:start', () => captureRegion());
+
+// Epic tracker
+ipcMain.handle('epics:data', () => epicTracker.getData());
+ipcMain.handle('epics:state', () => epicTracker.getState());
+ipcMain.handle('epics:next', () => epicTracker.getNextSteps());
+ipcMain.handle('epics:set-step', (_e, { key, value }) => epicTracker.setManual(String(key), value === null ? null : !!value));
+ipcMain.handle('epics:set-stage', (_e, { epicId, stageId, value }) => epicTracker.setStage(String(epicId), String(stageId), !!value));
+ipcMain.handle('epics:track', (_e, { epicId, on }) => epicTracker.setTracked(String(epicId), !!on));
+ipcMain.handle('epics:select-character', (_e, id) => epicTracker.selectCharacter(id ? String(id) : null));
+ipcMain.handle('epics:rescan', () => epicTracker.rescan());
+ipcMain.handle('epics:reset-manual', () => epicTracker.resetManual());
+ipcMain.handle('epics:import-inventory', async () => {
+  const res = await dialog.showOpenDialog(epicsWin || undefined, {
+    title: 'Choose your inventory export (/outputfile inventory)',
+    properties: ['openFile'],
+    filters: [{ name: 'Inventory export', extensions: ['txt'] }],
+  });
+  if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+  return epicTracker.importInventory(res.filePaths[0]);
+});
+ipcMain.on('overlay:open-epics', (_e, epicId) => openEpics(typeof epicId === 'string' ? epicId : null));
+// "Ask EQAI" from the Epics window: put the question in the overlay and send it.
+ipcMain.on('epics:ask', (_e, text) => {
+  if (typeof text !== 'string' || !text.trim() || !overlayWin || overlayWin.isDestroyed()) return;
+  overlayWin.show();
+  overlayWin.webContents.send('overlay:ask', text.slice(0, 2000));
+});
 
 // The next wider search tier the user can choose to escalate to.
 function nextScope(scope, settings) {
@@ -531,6 +625,6 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); logReader.stop(); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); logReader.stop(); epicTracker.stop(); });
   app.on('window-all-closed', () => app.quit());
 }

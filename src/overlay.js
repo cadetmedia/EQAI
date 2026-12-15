@@ -297,6 +297,95 @@ function renderLog(c) {
 window.api.onLogContext(renderLog);
 window.api.getLogContext().then(renderLog).catch(() => {});
 
+// --- Epic tracker ---------------------------------------------------------------
+// The strip under the log bar shows the next step of each tracked epic; when the log shows a step
+// finished, a card lists what was done and what to do next (where, who, what to bring).
+const epicbar = document.getElementById('epicbar');
+const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const bare = (spec) => String(spec).split('|')[0].trim();
+
+function el(tag, cls, ...kids) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k);
+  return n;
+}
+function where(step) {
+  return [step.zone, step.loc ? `loc ${step.loc}` : null].filter(Boolean).join(' · ');
+}
+
+function renderEpicBar(list) {
+  const rows = (list || []).filter((x) => x.next || x.complete);
+  epicbar.textContent = '';
+  if (!rows.length) { epicbar.classList.add('hidden'); return; }
+  for (const x of rows.slice(0, 3)) {
+    epicbar.append(el('div', 'eb-row',
+      el('span', 'eb-cls', `⚔ ${x.className}`),
+      el('span', 'eb-pct', x.complete ? 'done' : `${x.progress.pct}%`),
+      el('span', 'eb-what', x.complete ? 'Epic complete!' : x.next.t),
+      x.next && x.next.zone ? el('span', 'eb-where', `· ${x.next.zone}`) : null));
+  }
+  epicbar.dataset.epic = rows[0].epicId;
+  epicbar.classList.remove('hidden');
+}
+epicbar.addEventListener('click', () => window.api.openEpics(epicbar.dataset.epic || null));
+window.api.onEpicNext(renderEpicBar);
+window.api.getEpicNext().then(renderEpicBar).catch(() => {});
+
+function epicQuestion(p) {
+  const n = p.next;
+  const who = asList(n.mob).concat(asList(n.npc));
+  return `I'm on the ${p.className} epic in EverQuest Legends ("${n.stage}"). My next step: ${n.t}.` +
+    (n.zone ? ` Zone: ${n.zone}.` : '') +
+    (who.length ? ` Where exactly is ${who.join(' / ')}, how do I get there, and any tips?` : ' Any tips?');
+}
+
+window.api.onEpicProgress((p) => {
+  const card = el('div', 'msg epic');
+  const head = p.complete
+    ? `⚔ ${p.className} epic complete! Grats!`
+    : p.stagesDone.length
+      ? `⚔ ${p.className} epic: section done (${p.stagesDone.join(', ')})`
+      : `⚔ ${p.className} epic: step done`;
+  card.append(el('div', 'ep-head', head));
+  const done = el('ul', 'ep-done');
+  for (const d of p.done.slice(0, 4)) done.append(el('li', null, `✓ ${d.t}`));
+  if (p.done.length > 4) done.append(el('li', null, `…and ${p.done.length - 4} more`));
+  card.append(done);
+
+  const n = p.next;
+  if (n) {
+    card.append(el('div', 'ep-next-label', `Next · ${n.stage} · ${p.progress.pct}%`));
+    card.append(el('div', 'ep-next', n.t));
+    const w = where(n);
+    if (w) card.append(el('div', 'ep-line', '📍 ', el('b', null, w)));
+    const who = asList(n.npc).map((x) => `🗣 ${x}`).concat(asList(n.mob).map((x) => `⚔ ${x}${n.lvl ? ` (L${n.lvl})` : ''}`));
+    if (who.length) card.append(el('div', 'ep-line', who.join('   ')));
+    const bring = (n.gives || []).map((g) => `${g.have ? '✓' : '✗'} ${g.label}`);
+    if (bring.length) card.append(el('div', 'ep-line', 'Bring: ', el('b', null, bring.join(', '))));
+    const gets = asList(n.get).map(bare);
+    if (gets.length) card.append(el('div', 'ep-line', 'You get: ', el('b', null, gets.join(', '))));
+    if (n.say) card.append(el('div', 'ep-say', `Say: ${n.say}`));
+    if (n.warn) card.append(el('div', 'ep-warn', `⚠ ${n.warn}`));
+    if (n.note) card.append(el('div', 'ep-line', n.note));
+  }
+  const acts = el('div', 'ep-acts');
+  const open = el('button', null, 'Open Epics');
+  open.addEventListener('click', () => window.api.openEpics(p.epicId));
+  acts.append(open);
+  if (n) {
+    const ask = el('button', null, '💬 Ask EQAI');
+    ask.addEventListener('click', () => send(epicQuestion(p)));
+    acts.append(ask);
+  }
+  card.append(acts);
+  messagesEl.appendChild(card);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+});
+
+// "Ask EQAI" from the Epics window lands here and is sent like a typed question.
+window.api.onOverlayAsk((text) => send(text));
+
 // Surface a failed hotkey registration instead of silently ignoring it.
 window.api.onHotkeyFailed((accel) => {
   addMessage('error', `⚠ Couldn't register the capture hotkey "${accel}" — it may be in use by another app. Pick a different one in ⚙ Settings.`);
@@ -315,6 +404,7 @@ async function capture() {
 document.getElementById('btn-send').addEventListener('click', () => send());
 document.getElementById('btn-capture').addEventListener('click', capture);
 document.getElementById('btn-settings').addEventListener('click', () => window.api.openSettings());
+document.getElementById('btn-epics').addEventListener('click', () => window.api.openEpics());
 document.getElementById('btn-clear').addEventListener('click', () => {
   messagesEl.innerHTML = '';
   setPendingImage(null);

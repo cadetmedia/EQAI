@@ -1,0 +1,111 @@
+// Ranger Epic 1.0 — Swiftwind and Earthcaller. Source: eqlwiki "Ranger Epic Quest" (CC BY-SA 4.0).
+module.exports = {
+  id: 'ranger',
+  className: 'Ranger',
+  name: 'Ranger Epic Quest',
+  weapons: ['Swiftwind', 'Earthcaller'],
+  reward: ['Swiftwind', 'Earthcaller'],
+  giver: 'Telin Darkforest',
+  startZone: 'Burning Woods',
+  level: '46+',
+  wiki: 'Ranger_Epic_Quest',
+  notes: [
+    'Two weapons: Swiftwind and Earthcaller. Lots of running around and handing people things.',
+    'Get the Ancient Longsword from Telin BEFORE you spawn Usbak the Old with the Hammer of the Ancients: you hand it to Usbak, and he despawns.',
+    'Keep the Shiny Tin Bowl after the Hardened Mixture: you need it again for Jaeil.',
+  ],
+  stages: [
+    {
+      id: 'tinbowl',
+      name: 'Shiny Tin Bowl',
+      steps: [
+        { t: 'Ask Telin Darkforest "what action"', k: 'talk', npc: 'Telin Darkforest', zone: 'Burning Woods', say: 'what action', get: ['Worn Note'] },
+        { t: 'Spawn Faelin Bloodbriar and give her the Worn Note', k: 'give', npc: 'Faelin Bloodbriar', zone: 'Greater Faydark', give: ['Worn Note'], get: ['Faelin`s Ring'] },
+        { t: 'Find Giz X`Tin and give him Faelin`s Ring', k: 'give', npc: 'Giz X`Tin', zone: 'Kithicor Forest', give: ['Faelin`s Ring'], get: ['Dark Metal Coin'] },
+        { t: 'Give the Dark Metal Coin to Telin Darkforest', k: 'give', npc: 'Telin Darkforest', zone: 'Burning Woods', give: ['Dark Metal Coin'], get: ['Worn Dark Metal Coin'] },
+        { t: 'Give Althele the Worn Dark Metal Coin (Sionae then shows up on track and gives you a Braided Grass Amulet)', k: 'give', npc: 'Althele', zone: 'East Karana', give: ['Worn Dark Metal Coin'], get: ['Braided Grass Amulet'] },
+        { t: 'Give Sionae the Braided Grass Amulet; a Frayed Braided Grass Amulet comes back', k: 'give', npc: 'Sionae', zone: 'East Karana', give: ['Braided Grass Amulet|Frayed Braided Grass Amulet'], get: ['Frayed Braided Grass Amulet'] },
+        { t: 'Give Nuien the Frayed Braided Grass Amulet (it comes back)', k: 'give', npc: 'Nuien', zone: 'East Karana', give: ['Frayed Braided Grass Amulet'] },
+        { t: 'Give Teloa the Frayed Braided Grass Amulet; a Dark Elf Corruptor and two Dark Elf Reavers spawn', k: 'give', npc: 'Teloa', zone: 'East Karana', give: ['Frayed Braided Grass Amulet'], warn: 'They run really fast when spawned, almost SoW fast.' },
+        { t: 'Kill the Dark Elf Corruptor and loot the Fleshbound Tome', k: 'kill', mob: 'Dark Elf Corruptor', zone: 'East Karana', get: ['Fleshbound Tome'] },
+        { t: 'Give the Fleshbound Tome to Althele', k: 'give', npc: 'Althele', zone: 'East Karana', give: ['Fleshbound Tome'], get: ['Earth Stained Note'] },
+        { t: 'Give Ella Foodcrafter the Earth Stained Note', k: 'give', npc: 'Ella Foodcrafter', zone: 'Misty Thicket', give: ['Earth Stained Note'], get: ['Shiny Tin Bowl'] },
+      ],
+    },
+    {
+      id: 'mixture',
+      name: 'Hardened Mixture',
+      steps: [
+        { t: 'Forage a Chilled Tundra Root', k: 'forage', zone: 'Everfrost Peaks', get: ['Chilled Tundra Root'], note: 'If you already foraged a Rose of Firiona, stop by Surefall Glade on the way and give it to Merdan Fleetfoot.' },
+        { t: 'Forage a Ripened Heartfruit', k: 'forage', zone: 'Greater Faydark', get: ['Ripened Heartfruit'] },
+        { t: 'Forage a Speckled Molded Mushroom', k: 'forage', zone: 'Innothule Swamp', get: ['Speckled Molded Mushroom'] },
+        { t: 'Forage a Sweetened Mudroot', k: 'forage', zone: 'Misty Thicket', get: ['Sweetened Mudroot'] },
+        { t: 'Combine all four in the Shiny Tin Bowl', k: 'combine', get: ['Hardened Mixture'], warn: "Don't destroy the Shiny Tin Bowl: you need it later." },
+      ],
+    },
+    {
+      id: 'runebowl',
+      name: 'Runecrested Bowl',
+      steps: [
+        { t: 'Talk to Alrik Farsight', k: 'talk', npc: 'Alrik Farsight', zone: 'Timorous Deep', say: 'I will take the artifact', get: ['Crushed Pot'] },
+        { t: 'Give Farios Elianos the Crushed Pot', k: 'give', npc: 'Farios Elianos', zone: 'Southern Felwithe', give: ['Crushed Pot'], get: ['Grocery List'] },
+        { t: 'Give Merchant Nora the Grocery List', k: 'give', npc: 'Merchant Nora', zone: 'Northern Felwithe', give: ['Grocery List'], get: ['Bag of Provisions'] },
+        { t: 'Give the Bag of Provisions to Farios Elianos', k: 'give', npc: 'Farios Elianos', zone: 'Southern Felwithe', give: ['Bag of Provisions'], get: ['Receipt'] },
+        { t: 'Give the Receipt to Alrik Farsight', k: 'give', npc: 'Alrik Farsight', zone: 'Timorous Deep', give: ['Receipt'], get: ['Ancient Pattern'] },
+        { t: 'Forage a Rose of Firiona', k: 'forage', zone: 'Firiona Vie', get: ['Rose of Firiona'] },
+        { t: 'Hail Merdan Fleetfoot, ask "Who is Niera?", then hand him the Rose of Firiona', k: 'give', npc: 'Merdan Fleetfoot', zone: 'Surefall Glade', say: 'Who is Niera?', give: ['Rose of Firiona'], get: ['Wood Painting'] },
+        { t: 'Track down a human skeleton and give it the Wood Painting', k: 'give', npc: 'a human skeleton', zone: 'Frontier Mountains', loc: '-814, -899', give: ['Wood Painting'], get: ['Silver Chained Locket'] },
+        { t: 'Give Niera Farbreeze the Silver Chained Locket', k: 'give', npc: 'Niera Farbreeze', zone: 'Surefall Glade', give: ['Silver Chained Locket'], get: ['Platinum Speckled Powder'] },
+        { t: 'Slay black reavers and loot a Jade Reaver (or buy one)', k: 'kill', mob: 'a black reaver', zone: 'City of Mist', get: ['Jade Reaver'] },
+        { t: 'Give Kinlo Strongarm the Jade Reaver', k: 'give', npc: 'Kinlo Strongarm', zone: 'North Kaladim', give: ['Jade Reaver'], get: ['Enchanted Clay'] },
+        { t: 'Combine the Ancient Pattern, Platinum Speckled Powder and Enchanted Clay in a pottery wheel', k: 'combine', get: ['Runecrested Bowl'] },
+      ],
+    },
+    {
+      id: 'longsword',
+      name: 'Ancient Longsword',
+      steps: [
+        { t: 'Give the Hardened Mixture and Runecrested Bowl to Ella Foodcrafter', k: 'give', npc: 'Ella Foodcrafter', zone: 'Misty Thicket', give: ['Hardened Mixture', 'Runecrested Bowl'], get: ['Softly Glowing Stone'] },
+        { t: 'Slay Drusella Sathir and loot a Pulsing Green Stone', k: 'kill', mob: ['Drusella Sathir', 'Drusilla Sathir'], zone: "Karnor's Castle", get: ['Pulsing Green Stone'], note: 'Raid encounter.' },
+        { t: 'Give Foloal Stormforest (in the Dreadlands tunnel) the Pulsing Green Stone and Softly Glowing Stone', k: 'give', npc: 'Foloal Stormforest', zone: "Tomar's Terrorfields", give: ['Pulsing Green Stone', 'Softly Glowing Stone'], get: ['Warmly Glowing Stone'] },
+        { t: 'Give Telin Darkforest the Warmly Glowing Stone', k: 'give', npc: 'Telin Darkforest', zone: 'Burning Woods', give: ['Warmly Glowing Stone'], get: ['Ancient Longsword'] },
+      ],
+    },
+    {
+      id: 'hammer',
+      name: 'Hammer of the Ancients',
+      steps: [
+        { t: 'Slay essence tamers and loot a Swirling Sphere of Color', k: 'kill', mob: 'an essence tamer', zone: 'Plane of Sky', get: ['Swirling Sphere of Color'] },
+        { t: "Give Jaeil the Wretched Ella's Shiny Tin Bowl to spawn Jaeil the Insane", k: 'give', npc: 'Jaeil the Wretched', zone: 'The Hole', give: ['Shiny Tin Bowl'] },
+        { t: 'Slay Jaeil the Insane and loot a Soulbound Hammer', k: 'kill', mob: 'Jaeil the Insane', zone: 'The Hole', get: ['Soulbound Hammer'] },
+        { t: 'Give Mairee Silentone (Erudin palace) the Soulbound Hammer', k: 'give', npc: 'Mairee Silentone', zone: 'Erudin', give: ['Soulbound Hammer'], get: ['Dwarven Smiths Hammer'] },
+        { t: 'Give Mairee Silentone the Dwarven Smiths Hammer and the Swirling Sphere of Color', k: 'give', npc: 'Mairee Silentone', zone: 'Erudin', give: ['Dwarven Smiths Hammer', 'Swirling Sphere of Color'], get: ['Hammer of the Ancients'] },
+      ],
+    },
+    {
+      id: 'usbak',
+      name: 'Usbak the Old',
+      steps: [
+        { t: 'Give Kinlo Strongarm the Hammer of the Ancients; Usbak the Old spawns and gives you a Small bit of Mithril Ore', k: 'give', npc: 'Kinlo Strongarm', zone: 'North Kaladim', give: ['Hammer of the Ancients'], get: ['Small bit of Mithril Ore'], warn: 'STOP: have the Ancient Longsword from Telin first. You hand it to Usbak next, and he despawns.' },
+        { t: 'Hail Usbak the Old and give him the Ancient Longsword', k: 'give', npc: 'Usbak the Old', zone: 'North Kaladim', give: ['Ancient Longsword'], get: ['Refined Ancient Sword'] },
+        { t: 'Give Kinlo Strongarm the Small bit of Mithril Ore', k: 'give', npc: 'Kinlo Strongarm', zone: 'North Kaladim', give: ['Small bit of Mithril Ore'], get: ['Refined Mithril Blade'] },
+      ],
+    },
+    {
+      id: 'swiftwind',
+      name: 'Swiftwind',
+      steps: [
+        { t: 'Give Telin Darkforest the Refined Ancient Sword; Faelin Bloodbriar spawns', k: 'give', npc: 'Telin Darkforest', zone: 'Burning Woods', give: ['Refined Ancient Sword'] },
+        { t: 'Give Faelin Bloodbriar the Refined Ancient Sword', k: 'give', npc: 'Faelin Bloodbriar', zone: 'Burning Woods', give: ['Refined Ancient Sword'], get: ['Swiftwind'] },
+      ],
+    },
+    {
+      id: 'earthcaller',
+      name: 'Earthcaller',
+      steps: [
+        { t: 'Loot a Shattered Emerald of Corruption from the Plane of Hate mini-bosses (72 hour respawn) or Innoruuk', k: 'kill', mob: ['Plane of Hate mini-bosses', 'Innoruuk'], zone: 'Plane of Hate', get: ['Shattered Emerald of Corruption'] },
+        { t: 'Give Xanuusus the Shattered Emerald of Corruption and the Refined Mithril Blade', k: 'give', npc: 'Xanuusus', zone: 'North Karana', give: ['Shattered Emerald of Corruption', 'Refined Mithril Blade'], get: ['Earthcaller'] },
+      ],
+    },
+  ],
+};

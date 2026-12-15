@@ -5,6 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node scripts/test-epics.js",
     "dist": "electron-builder --win --publish never"
   },
   "author": "",

@@ -16,6 +16,7 @@ const DEFAULTS = {
   openai: { apiKey: '', model: 'gpt-4o' },
   gemini: { apiKey: '', model: 'gemini-2.0-flash' },
   windowBounds: null,
+  epicsBounds: null, // last size/position of the Epic Quests window
   // EQ log folder (requires /log on in-game). '' = try to auto-discover.
   eqLogDir: '',
   // Ground answers with eqlwiki page extracts (experimental).

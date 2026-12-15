@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline';" />
+    <title>EQAI — Epic Quests</title>
+    <link rel="stylesheet" href="epics.css" />
+  </head>
+  <body>
+    <header id="top">
+      <div class="brand">
+        <span class="sword" aria-hidden="true">⚔</span>
+        <span class="title">Epic Quests</span>
+        <span class="sub" id="who">No character yet</span>
+      </div>
+      <div class="top-actions">
+        <label class="charpick hidden" id="charpick-wrap">
+          <span>Character</span>
+          <select id="charpick"></select>
+        </label>
+        <span id="scan" class="scan hidden"></span>
+      </div>
+    </header>
+
+    <div id="body">
+      <nav id="list" aria-label="Epics">
+        <div class="filter">
+          <button class="seg on" data-filter="all">All</button>
+          <button class="seg" data-filter="tracked">★ Tracked</button>
+          <button class="seg" data-filter="started">Started</button>
+        </div>
+        <ul id="epic-list"></ul>
+      </nav>
+
+      <main id="detail">
+        <div id="empty" class="empty">Pick an epic on the left.</div>
+      </main>
+    </div>
+
+    <footer id="foot">
+      <span id="inv" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="btn-inv" class="ghost" title="Load the file /outputfile inventory wrote, to count what you already hold">📦 Load inventory export</button>
+      <button id="btn-rescan" class="ghost" title="Read every log for this character again from the start">↻ Rescan logs</button>
+      <button id="btn-reset" class="ghost danger" title="Clear the steps you ticked by hand (what the log shows stays)">Clear my ticks</button>
+      <span class="credit">Steps adapted from the <a href="#" data-url="https://eqlwiki.com/">EverQuest Legends Wiki</a>, <a href="#" data-url="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span>
+    </footer>
+
+    <script src="epics.js"></script>
+  </body>
+</html>

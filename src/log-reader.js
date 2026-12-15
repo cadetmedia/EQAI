@@ -15,6 +15,7 @@ try { chokidar = require('chokidar'); } catch { /* feature disabled without it *
 let watcher = null;
 let offsets = new Map();
 let onUpdateCb = null;
+const fileListeners = new Set(); // other readers (the epic tracker) that want every log change
 
 const ctx = resetCtx();
 
@@ -127,7 +128,11 @@ function start(dir, onUpdate) {
 
   // chokidar v4 dropped glob patterns — watch the dir and filter names.
   watcher = chokidar.watch(dir, { depth: 0, ignoreInitial: true });
-  const handle = (full) => { if (isLog(path.basename(full))) readAppended(full); };
+  const handle = (full) => {
+    if (!isLog(path.basename(full))) return;
+    readAppended(full);
+    for (const cb of fileListeners) { try { cb(full); } catch { /* a listener's failure stays its own */ } }
+  };
   watcher.on('add', handle).on('change', handle);
   ctx.connected = true;
   if (onUpdateCb) onUpdateCb(getContext());
@@ -181,4 +186,7 @@ function autodiscoverDir() {
   return '';
 }
 
-module.exports = { start, stop, getContext, autodiscoverDir };
+/** Call cb(fullPath) whenever an eqlog file is added or grows. */
+function onFileChange(cb) { fileListeners.add(cb); return () => fileListeners.delete(cb); }
+
+module.exports = { start, stop, getContext, autodiscoverDir, onFileChange };
