@@ -184,8 +184,7 @@ function nextCard(e, r) {
     stepChips(s, n.res),
     stepExtras(s),
     h('div', { class: 'acts' },
-      h('button', { class: 'primary', on: { click: () => setStep(`${e.id}/${n.stage.id}/${n.index}`, true) } }, '✓ Mark done'),
-      h('button', { on: { click: () => askAbout(e, n.stage, s) } }, '💬 Ask EQAI about this step')));
+      h('button', { class: 'primary', on: { click: () => setStep(`${e.id}/${n.stage.id}/${n.index}`, true) } }, '✓ Mark done')));
 }
 
 function stepChips(s, res) {
@@ -387,13 +386,6 @@ function select(id) {
   history.replaceState(null, '', `#${id}`);
   detailEl.scrollTop = 0;
   render();
-}
-function askAbout(e, stage, s) {
-  const bits = [`I'm on the ${e.className} epic (${e.weapons.join(' / ')}) in EverQuest Legends, section "${stage.name}".`, `My next step: ${s.t}.`];
-  if (s.zone) bits.push(`Zone: ${s.zone}.`);
-  const who = list(s.mob).concat(list(s.npc));
-  bits.push(who.length ? `Where exactly is ${who.join(' / ')}, how do I get there, and any tips for this step?` : 'Any tips for this step?');
-  window.api.askAboutEpic(bits.join(' '));
 }
 
 // ---------------------------------------------------------------------------

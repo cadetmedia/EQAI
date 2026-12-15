@@ -1,7 +1,7 @@
 {
   "name": "eqai",
   "version": "1.0.0-alpha.16",
-  "description": "EQAI — a resizable, always-on-top EverQuest overlay that lets you ask an AI about what's on screen (via region capture) or by typing questions.",
+  "description": "EQAI — an always-on-top EverQuest Legends overlay that tracks your class epic from your EQ log and tells you the next step.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

@@ -1,6 +1,6 @@
 // Reads the EverQuest log the game already writes (requires /log on). We only
 // tail NEW lines appended after we start, parse a conservative set of useful
-// events, and keep a small rolling context the AI can use. No injection, no
+// events, and keep a small rolling context (zone, character, level) for the overlay. No injection, no
 // memory reads — same safe approach as the companion app.
 //
 // NOTE: EQ Legends mirrors classic EverQuest log formats, but exact message
@@ -144,18 +144,6 @@ function stop() {
   ctx.connected = false;
 }
 
-function buildSummary() {
-  if (!ctx.connected) return '';
-  const parts = [];
-  if (ctx.character) parts.push(`Character: ${ctx.character}${ctx.server ? ` (server ${ctx.server})` : ''}`);
-  if (ctx.zone) parts.push(`Current zone: ${ctx.zone}`);
-  if (ctx.level) parts.push(`Level: ${ctx.level}`);
-  if (ctx.recentKills.length) parts.push(`Recently killed: ${ctx.recentKills.slice(-3).join(', ')}`);
-  if (ctx.recentLoot.length) parts.push(`Recently looted: ${ctx.recentLoot.slice(-3).join(', ')}`);
-  if (ctx.loc) parts.push(`Last /loc: ${ctx.loc}`);
-  return parts.join('. ') + (parts.length ? '.' : '');
-}
-
 function getContext() {
   return {
     connected: ctx.connected,
@@ -166,7 +154,6 @@ function getContext() {
     recentKills: [...ctx.recentKills],
     recentLoot: [...ctx.recentLoot],
     loc: ctx.loc,
-    summary: buildSummary(),
   };
 }
 

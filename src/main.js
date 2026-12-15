@@ -1,14 +1,11 @@
-// Main process: creates the overlay window, handles the global hotkey,
-// performs the screen capture + region crop, and proxies AI requests so the
-// API key never lives in the renderer.
+// Main process: creates the overlay and Epic Quests windows, reads the EQ log, runs the epic
+// tracker and handles updates.
 const {
   app,
   BrowserWindow,
   ipcMain,
   globalShortcut,
-  desktopCapturer,
   screen,
-  nativeImage,
   shell,
   Menu,
   dialog,
@@ -58,8 +55,6 @@ function setClickThrough(on) {
   }
 }
 
-let capturing = false; // guards against re-entrant captures
-
 // Start/refresh the EQ log reader from settings (auto-discovers when unset).
 function startLogReader() {
   const dir = loadSettings().eqLogDir || logReader.autodiscoverDir();
@@ -90,11 +85,9 @@ function startEpicTracker(dir) {
 }
 
 const { loadSettings, saveSettings } = require('./settings-store');
-const { askAI, testProvider, listModels } = require('./ai');
 const { friendlyLabel, compareVersions } = require('./version');
 const logReader = require('./log-reader');
 const epicTracker = require('./epics/tracker');
-const knowledge = require('./knowledge');
 const { autoUpdater } = require('electron-updater');
 
 // Silent auto-update only applies to the INSTALLED build. The portable exe can't
@@ -105,7 +98,6 @@ const CAN_AUTO_UPDATE = app.isPackaged && !IS_PORTABLE;
 
 let overlayWin = null;
 let settingsWin = null;
-let selectorWin = null;
 let epicsWin = null;
 
 // Use remembered bounds only if they still fall on a visible display.
@@ -138,8 +130,8 @@ function persistOverlayBounds() {
 function createOverlay() {
   const saved = savedOverlayBounds();
   overlayWin = new BrowserWindow({
-    width: 420,
-    height: 560,
+    width: 360,
+    height: 480,
     minWidth: 280,
     minHeight: 200,
     x: 40,
@@ -176,7 +168,7 @@ function openSettings() {
   }
   settingsWin = new BrowserWindow({
     width: 460,
-    height: 520,
+    height: 420,
     title: 'EQAI — Settings',
     resizable: false,
     webPreferences: {
@@ -238,137 +230,14 @@ function openEpics(focusEpicId) {
   epicsWin.on('closed', () => { epicsWin = null; });
 }
 
-// --- Screen capture + region select -----------------------------------------
-// Grab a full-resolution screenshot of the display the overlay is on, then show
-// a frozen-frame selector the user drags a rectangle over. We crop from that
-// exact captured image, so the selection maps 1:1 with no scale-factor drift.
-async function captureRegion() {
-  if (capturing || !overlayWin) return null; // ignore re-entrant triggers
-  capturing = true;
-  try {
-    const display = screen.getDisplayMatching(overlayWin.getBounds());
-    const { width, height } = display.size;
-    const scale = display.scaleFactor || 1;
-
-    // Hide our own UI so it isn't in the shot.
-    const wasVisible = overlayWin.isVisible();
-    overlayWin.hide();
-    await new Promise((r) => setTimeout(r, 150));
-
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: Math.round(width * scale), height: Math.round(height * scale) },
-    });
-    if (wasVisible) overlayWin.show();
-
-    const source =
-      sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
-    if (!source) return null;
-
-    const fullImage = source.thumbnail;
-    const dataUrl = fullImage.toDataURL();
-
-    const rect = await runSelector(display, dataUrl);
-    if (!rect || rect.width < 4 || rect.height < 4) return null;
-
-    const cropped = fullImage.crop({
-      x: Math.round(rect.x * scale),
-      y: Math.round(rect.y * scale),
-      width: Math.round(rect.width * scale),
-      height: Math.round(rect.height * scale),
-    });
-    return cropped.toDataURL();
-  } finally {
-    capturing = false;
-  }
-}
-
-function runSelector(display, backgroundDataUrl) {
-  return new Promise((resolve) => {
-    selectorWin = new BrowserWindow({
-      x: display.bounds.x,
-      y: display.bounds.y,
-      width: display.bounds.width,
-      height: display.bounds.height,
-      frame: false,
-      transparent: true,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      fullscreenable: false,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-    selectorWin.setAlwaysOnTop(true, 'screen-saver');
-    selectorWin.loadFile(path.join(__dirname, 'selector.html'));
-    hardenWindow(selectorWin);
-
-    let settled = false;
-    const finish = (rect) => {
-      if (settled) return;
-      settled = true;
-      ipcMain.removeHandler('selector:image');
-      ipcMain.removeListener('selector:done', onDone);
-      if (selectorWin && !selectorWin.isDestroyed()) {
-        selectorWin.removeListener('closed', onClosed);
-        selectorWin.close();
-      }
-      selectorWin = null;
-      resolve(rect);
-    };
-
-    // The selector asks for its backdrop image once loaded.
-    ipcMain.handle('selector:image', () => backgroundDataUrl);
-    const onDone = (_evt, rect) => finish(rect);
-    ipcMain.on('selector:done', onDone);
-    // Closing the selector (Alt+F4 / Esc) must still resolve the promise.
-    const onClosed = () => finish(null);
-    selectorWin.on('closed', onClosed);
-  });
-}
-
 // --- IPC ---------------------------------------------------------------------
-const PROVIDER_NAMES = ['claude', 'openai', 'gemini'];
-
-// Return settings WITHOUT the raw keys: each provider gets a boolean hasKey and
-// an empty apiKey, so no renderer ever receives a secret.
-function maskedSettings(s) {
-  const m = JSON.parse(JSON.stringify(s));
-  for (const p of PROVIDER_NAMES) {
-    m[p].hasKey = !!s[p].apiKey;
-    m[p].apiKey = '';
-  }
-  return m;
-}
-
-ipcMain.handle('settings:get', () => maskedSettings(loadSettings()));
-
-// Overlay only needs a yes/no — never the key material.
-ipcMain.handle('app:connected', () => {
-  const s = loadSettings();
-  const cfg = s[s.provider] || {};
-  return { connected: !!cfg.apiKey, provider: s.provider };
-});
+ipcMain.handle('settings:get', () => loadSettings());
 
 ipcMain.handle('settings:set', (_e, next) => {
   const current = loadSettings();
-  const merged = { ...next };
-  // A blank key field means "unchanged" (the renderer never had the real key).
-  for (const p of PROVIDER_NAMES) {
-    if (merged[p] && !merged[p].apiKey) {
-      merged[p] = { ...merged[p], apiKey: current[p].apiKey };
-    }
-  }
-  const saved = saveSettings(merged);
-  if (next.captureHotkey && next.captureHotkey !== current.captureHotkey) {
-    registerCaptureHotkey(saved.captureHotkey);
-  }
-  if (next.eqLogDir !== undefined && next.eqLogDir !== current.eqLogDir) {
-    startLogReader();
-  }
-  return maskedSettings(saved);
+  const saved = saveSettings(next || {});
+  if (next && next.eqLogDir !== undefined && next.eqLogDir !== current.eqLogDir) startLogReader();
+  return saved;
 });
 
 ipcMain.handle('log:get', () => logReader.getContext());
@@ -377,8 +246,6 @@ ipcMain.handle('dialog:pick-folder', async () => {
   const res = await dialog.showOpenDialog({ properties: ['openDirectory'] });
   return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
 });
-
-ipcMain.handle('capture:start', () => captureRegion());
 
 // Epic tracker
 ipcMain.handle('epics:data', () => epicTracker.getData());
@@ -400,78 +267,6 @@ ipcMain.handle('epics:import-inventory', async () => {
   return epicTracker.importInventory(res.filePaths[0]);
 });
 ipcMain.on('overlay:open-epics', (_e, epicId) => openEpics(typeof epicId === 'string' ? epicId : null));
-// "Ask EQAI" from the Epics window: put the question in the overlay and send it.
-ipcMain.on('epics:ask', (_e, text) => {
-  if (typeof text !== 'string' || !text.trim() || !overlayWin || overlayWin.isDestroyed()) return;
-  overlayWin.show();
-  overlayWin.webContents.send('overlay:ask', text.slice(0, 2000));
-});
-
-// The next wider search tier the user can choose to escalate to.
-function nextScope(scope, settings) {
-  if (scope === 'trusted') return (settings.closeSources && settings.closeSources.length) ? 'close' : 'outside';
-  if (scope === 'close') return 'outside';
-  return null;
-}
-
-ipcMain.handle('ai:ask', async (e, { text, imageDataUrl, history, reqId, forceFresh, scope = 'trusted' }) => {
-  const settings = loadSettings();
-  const lc = logReader.getContext();
-  const zone = lc.zone || '';
-
-  // Instant, free repeats from the local cache (only the initial trusted ask).
-  if (scope === 'trusted' && !imageDataUrl && !forceFresh) {
-    const cached = knowledge.getCachedAnswer(text, zone);
-    if (cached) return { ok: true, ...cached, cached: true };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
-  try {
-    const onDelta = (chunk) => {
-      try { e.sender.send('ai:delta', { id: reqId, chunk }); } catch { /* window gone */ }
-    };
-    const references = await knowledge.groundingFor(text, lc, settings.useWiki !== false);
-    const result = await askAI(
-      settings,
-      { text, imageDataUrl, history, logContext: lc.summary, references, scope, signal: controller.signal },
-      onDelta
-    );
-    const escalateTo = result.notFound ? nextScope(scope, settings) : null;
-    if (!result.notFound && !imageDataUrl && result.answer) knowledge.putCachedAnswer(text, zone, result);
-    return { ok: true, ...result, escalateTo };
-  } catch (err) {
-    const msg = controller.signal.aborted ? 'Request timed out (90s).' : (err.message || String(err));
-    return { ok: false, error: msg };
-  } finally {
-    clearTimeout(timer);
-  }
-});
-
-ipcMain.handle('ai:test', async (_e, { provider, cfg }) => {
-  try {
-    const c = { ...cfg };
-    // Fall back to the saved key/model when the field was left blank (masked).
-    const saved = loadSettings()[provider] || {};
-    if (!c.apiKey) c.apiKey = saved.apiKey || '';
-    if (!c.model) c.model = saved.model || '';
-    await testProvider(provider, c);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message || String(err) };
-  }
-});
-
-ipcMain.handle('ai:models', async (_e, { provider, cfg }) => {
-  try {
-    const c = { ...cfg };
-    if (!c.apiKey) c.apiKey = (loadSettings()[provider] || {}).apiKey || '';
-    const models = await listModels(provider, c);
-    return { ok: true, models };
-  } catch (err) {
-    return { ok: false, error: err.message || String(err) };
-  }
-});
 
 // Current app version + friendly label + which update mode is in effect.
 ipcMain.handle('app:version', () => {
@@ -572,29 +367,6 @@ ipcMain.on('overlay:resize', (_e, { w, h }) => {
   overlayWin.setSize(Math.max(280, Math.round(w)), Math.max(200, Math.round(h)));
 });
 
-// (Re)register the capture hotkey; returns false if the OS rejected it.
-let captureHotkeyAccel = null;
-function registerCaptureHotkey(accel) {
-  if (captureHotkeyAccel) {
-    try { globalShortcut.unregister(captureHotkeyAccel); } catch { /* ignore */ }
-    captureHotkeyAccel = null;
-  }
-  const target = accel || 'CommandOrControl+Shift+A';
-  let ok = false;
-  try {
-    ok = globalShortcut.register(target, async () => {
-      if (!overlayWin) return;
-      const img = await captureRegion();
-      if (img) overlayWin.webContents.send('capture:result', img);
-    });
-  } catch { ok = false; }
-  if (ok) captureHotkeyAccel = target;
-  if (!ok && overlayWin && !overlayWin.isDestroyed()) {
-    overlayWin.webContents.send('hotkey:failed', target);
-  }
-  return ok;
-}
-
 // --- Lifecycle ---------------------------------------------------------------
 // Single-instance lock: a second launch just focuses the existing overlay.
 if (!app.requestSingleInstanceLock()) {
@@ -616,7 +388,6 @@ if (!app.requestSingleInstanceLock()) {
     setupAutoUpdater();
     startLogReader();
 
-    registerCaptureHotkey(loadSettings().captureHotkey);
     // Toggle click-through from anywhere, so it can never trap the user.
     globalShortcut.register('CommandOrControl+Shift+X', () => setClickThrough(!clickThrough));
 

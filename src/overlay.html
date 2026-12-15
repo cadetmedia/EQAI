@@ -20,37 +20,19 @@
           <span class="version" id="version"></span>
         </span>
         <div class="controls">
-          <button id="btn-epics" class="icon" title="Epic quests: track your epic and see the next step">⚔</button>
+          <button id="btn-epics" class="icon" title="Open Epic Quests">⚔</button>
           <button id="btn-opacity" class="icon" title="Overlay transparency">◐</button>
           <button id="btn-clickthrough" class="icon" title="Toggle click-through (lets clicks pass to the game)">👆</button>
           <button id="btn-settings" class="icon" title="Settings">⚙</button>
-          <button id="btn-clear" class="icon" title="Clear conversation">🗑</button>
         </div>
       </header>
 
       <div id="logbar" class="hidden"></div>
 
-      <div id="epicbar" class="hidden" title="Your tracked epic's next step. Click to open the Epic Quests window."></div>
-
-      <main id="messages"></main>
-
-      <div id="pending-thumb" class="hidden">
-        <img id="thumb" alt="captured region" />
-        <button id="thumb-remove" title="Remove capture">✕</button>
-      </div>
-
-      <div id="quickbar">
-        <button class="chip" data-prompt="Identify what's shown in this capture: what is it, what does it do, and is it worth keeping?">🔍 Identify this</button>
-        <button class="chip" data-prompt="Based on what's shown, where am I in EverQuest Legends and how do I get here from a major hub?">📍 Where am I?</button>
-        <button class="chip" data-prompt="What notable mobs or named spawns are in this zone/area, and what do they drop?">👹 What camps here?</button>
-        <button class="chip" data-prompt="What is the spawn timer for the named mob shown or for this area in EverQuest Legends?">⏱ Spawn timer</button>
-      </div>
-
-      <footer id="composer">
-        <button id="btn-capture" class="capture" title="Capture a screen region (Ctrl+Shift+A)">📷</button>
-        <textarea id="input" rows="1" placeholder="Ask about a quest, drop, spawn… or capture the screen"></textarea>
-        <button id="btn-send" class="send">Send</button>
-      </footer>
+      <main id="main">
+        <div id="notices"></div>
+        <div id="tracked"></div>
+      </main>
 
       <div id="opacity-pop" class="hidden">
         <span>Transparency</span>
