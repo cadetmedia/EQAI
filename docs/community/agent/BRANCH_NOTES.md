@@ -4619,7 +4619,9 @@ Traps
   In your plan > High level (highest in-era quest 46+, or any Sky quest) > Mid (30-45, or no stated level) > Low
   (<30, or 20+ levels under the character's level from the log) > Out of era (every quest out of era: `questOutOfEra`,
   the date from `questLockLabel` when the expansion is dated) > No known quest (tagged, no quest in the data). The
-  last three are "Can delete" with the reason in words. Inside a tier: level, then how many quests. An item's quests
+  last three are "Can delete" with the reason in words. Inside a tier: an item the epic or the plan's quest needs
+  ITSELF first (owner, 2026-12-16: "Direct epic items first"; the epics state no level, so their own pieces sorted
+  last), then level, then how many quests. An item's quests
   are named epics first, then the plan, then by level.
 - A QUEST COUNTS AS WHAT IT LEADS TO (owner, 2026-12-16: "did you check to see if any of the lower level quests
   were tied to any epic or high level quest as a sub/pre quest?"). `questItemUsesIndex` links a quest to the quests

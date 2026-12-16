@@ -22,7 +22,8 @@
 //   6. outOfEra every quest that needs it is out of era on this server (not out yet, or a release left out):
 //               DELETE suggested, unless you are saving it for that expansion.
 //   7. unknown  tagged QUEST ITEM but no quest in the app's data needs it: DELETE suggested, check first.
-// The score inside a tier: the level, then how many quests need it.
+// The score inside a tier: an item the epic (or the plan's quest) needs itself first, then the level, then how many
+// quests need it.
 //
 // A QUEST COUNTS AS WHAT IT LEADS TO (owner, 2026-12-16: "did you check to see if any of the lower level quests were
 // tied to any epic or high level quest as a sub/pre quest?"). A quest that is another's prerequisite (`prereqQuests`),
@@ -126,6 +127,9 @@ export function heldByStorage(s: StorageSnapshots | undefined, fold: (name: stri
   return out
 }
 
+/** above any level score (levels stay under 1,000 x 10) */
+const DIRECT_BONUS = 100_000
+
 const levelOf = (u: QuestItemUse): number | undefined => (u.sky === true ? HIGH_LEVEL : u.minLevel)
 
 /** The use as it ranks: lifted to the quest it leads to when that one matters more (its own era kept). */
@@ -190,7 +194,10 @@ export function rankQuestItem(own: readonly QuestItemUse[], marks: QuestItemMark
   const inEra = uses.filter((u) => !u.outOfEra)
   const levels = inEra.map(levelOf).filter((l): l is number => l !== undefined)
   const level = levels.length === 0 ? undefined : Math.max(...levels)
-  const base = { score: (level ?? 0) * 10 + Math.min(uses.length, 9), ...(level === undefined ? {} : { level }) }
+  // an item the epic or the plan needs ITSELF sorts above one a quest leading there needs (owner, 2026-12-16: "Direct
+  // epic items first"); the epics state no level, so without it their own pieces sorted last in the Epic tier
+  const direct = own.some((u) => u.epic || u.inPlan) ? DIRECT_BONUS : 0
+  const base = { score: direct + (level ?? 0) * 10 + Math.min(uses.length, 9), ...(level === undefined ? {} : { level }) }
   return settledRank(uses, inEra, marks, base) ?? levelRank(inEra, base, charLevel)
 }
 

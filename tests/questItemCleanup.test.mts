@@ -160,3 +160,18 @@ test('a cycle of prerequisites ends', () => {
   const idx = chainIndex({ Sash: ['Circle'], Circle: ['Sash'] }, { x: { usedBy: ['Sash'] } })
   assert.equal(idx.get('x')?.[0]?.leadsTo?.name, 'The Lost Circle')
 })
+
+test("in the Epic tier, an epic's own piece sorts above one a quest leading to an epic needs", () => {
+  const where = [{ storage: 'bank' as const, label: 'Bank', count: 1 }]
+  const held = new Map([
+    ['horn', { name: 'Horn', where }],
+    ['crown', { name: 'Crown', where }]
+  ])
+  const epic = use({ page: 'E', name: 'Shadow Knight Epic Quest', epic: true })
+  const uses: Record<string, QuestItemUse[]> = {
+    horn: [use({ page: 'D', name: 'Darkforge Armor Quests', minLevel: 33, leadsTo: epic })],
+    crown: [use({ page: 'C', name: 'Cleric Epic Quest', epic: true })]
+  }
+  const rows = questItemCleanup({ held, usesOf: (k) => uses[k] ?? [], marksOf: () => MARKS })
+  assert.deepEqual(rows.map((r) => [r.name, r.tier]), [['Crown', 'epic'], ['Horn', 'epic']])
+})
