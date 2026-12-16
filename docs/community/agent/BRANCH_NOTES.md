@@ -4592,7 +4592,8 @@ release is out these never move again, for the same reasons the CE's never did.
 - The seed source stays the OFFICIAL app's `%APPDATA%\everquest-companion` (copy, never move).
 - `installer.nsh`'s eqLeaveSharedFolder macro is the CE's migration and never fires for a fresh EQL Epic
   install; its target folder now reads `eql-epic` so it can never move an install into the CE's folder.
-- RELEASES: `.github/workflows/epic-release.yml`, on an `epic-v<version>` tag (must equal package.json's
+- RELEASES: `.github/workflows/epic-release.yml`, on a push of this branch that changes package.json (a version
+  with no `epic-v<version>` release yet), or on an `epic-v<version>` tag (must equal package.json's
   version). Lint and the unit suite run beside the build; only when both are green does it publish the
   PRE-RELEASE `epic-v<version>` (installer, blockmap, epic.yml, SHA256SUMS.txt) and copy the same files onto
   the rolling pre-release `epic-latest`, the update feed. Pre-releases are never GitHub's Latest, so EQAI's

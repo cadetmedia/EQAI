@@ -4,11 +4,13 @@
 # lives only on the EQL Epic branch and runs only on `epic-v*` tags, so neither can start the other;
 # build.yml's `v*` and community-release.yml's `community-*` do not match `epic-v*` either.
 #
-# Cut a release:  bump package.json's version, push the branch, then
-#   git tag epic-v<version> <commit> && git push origin epic-v<version>
+# Cut a release: bump package.json's version and push the EQL Epic branch. A push that changes
+# package.json (or this file) runs this; when no `epic-v<version>` release exists yet it releases
+# that commit and creates the tag, and when one does, it stops at once and publishes nothing.
+# Pushing an `epic-v<version>` tag by hand does the same for the tagged commit.
 #
 # WHAT IT DOES, and any step failing stops the release before anything is published:
-#   1. the tag must be exactly `epic-v<package.json version>`;
+#   1. the version must have no release yet, and a pushed tag must be exactly `epic-v<version>`;
 #   2. lint, and typecheck plus the unit suite (only the known reds may fail), each on its own runner
 #      beside the build; the release job publishes only once both completed with success;
 #   3. builds the engine (release) and the installer, unsigned, publishing nothing, and checks the
@@ -25,6 +27,8 @@ name: epic-release
 
 on:
   push:
+    branches: ['claude/vigilant-meitner-we6rai']
+    paths: ['package.json', '.github/workflows/epic-release.yml']
     tags: ['epic-v*']
 
 permissions: {}
@@ -34,8 +38,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  decide:
+    name: Is this a new version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "epic-v$version" ]; then
+            echo "STOP: tag $GITHUB_REF_NAME does not match package.json version $version (expected epic-v$version)" >&2
+            exit 1
+          fi
+          if gh release view "epic-v$version" >/dev/null 2>&1; then
+            echo "epic-v$version is already released; nothing to do"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "releasing EQL Epic $version"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: Lint
+    needs: decide
+    if: needs.decide.outputs.go == 'true'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -52,6 +88,8 @@ jobs:
 
   unit:
     name: Typecheck and unit tests
+    needs: decide
+    if: needs.decide.outputs.go == 'true'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -77,6 +115,8 @@ jobs:
 
   release:
     name: Build and publish
+    needs: decide
+    if: needs.decide.outputs.go == 'true'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -89,16 +129,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-
-      - name: The tag names this version
-        shell: bash
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if [ "$GITHUB_REF_NAME" != "epic-v$version" ]; then
-            echo "STOP: tag $GITHUB_REF_NAME does not match package.json version $version (expected epic-v$version)" >&2
-            exit 1
-          fi
-          echo "releasing EQL Epic $version"
 
       - run: npm ci
       - run: npm run deps:electron
@@ -167,8 +197,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          version="${tag#epic-v}"
+          version=$(node -p "require('./package.json').version")
+          tag="epic-v$version"
           exe="eql-epic-Setup-$version.exe"
           cd stage
           cat > notes.md <<EOF
@@ -180,7 +210,7 @@ jobs:
           EOF
           sed -i 's/^          //' notes.md
           gh release create "$tag" "$exe" "$exe.blockmap" epic.yml SHA256SUMS.txt \
-            --prerelease --verify-tag --title "EQL Epic $version" --notes-file notes.md
+            --prerelease --target "$GITHUB_SHA" --title "EQL Epic $version" --notes-file notes.md
           # The update feed: a fixed address the app asks for epic.yml (electron-builder.yml `publish`).
           if ! gh release view epic-latest >/dev/null 2>&1; then
             gh release create epic-latest --prerelease --target "$GITHUB_SHA" --title "EQL Epic update feed" \
