@@ -4585,18 +4585,21 @@ The build on cadetmedia/EQAI `claude/vigilant-meitner-we6rai` (the CE plus the E
 named **EQL Epic**. It is a separate app, not an update of the CE: appId `com.cadetmedia.eql-epic`,
 executableName `EQL Epic`, package name `eql-epic` (install folder and updater cache), PROD_DIR_NAME `eql-epic`
 (settings), nsis shortcut and productName `EQL Epic`, installer `eql-epic-Setup-${version}.exe`, and the update
-feed `https://github.com/cadetmedia/EQAI/releases/latest/download/` on channel `epic` (so the file is `epic.yml`).
+feed `https://github.com/cadetmedia/EQAI/releases/download/epic-latest/` on channel `epic` (so the file is `epic.yml`).
 `tests/communityIdentity.test.mts` and `scripts/community/check-release-identity.mts` pin them. Once a
 release is out these never move again, for the same reasons the CE's never did.
 
 - The seed source stays the OFFICIAL app's `%APPDATA%\everquest-companion` (copy, never move).
 - `installer.nsh`'s eqLeaveSharedFolder macro is the CE's migration and never fires for a fresh EQL Epic
   install; its target folder now reads `eql-epic` so it can never move an install into the CE's folder.
+- RELEASES: `.github/workflows/epic-release.yml`, on an `epic-v<version>` tag (must equal package.json's
+  version). Lint and the unit suite run beside the build; only when both are green does it publish the
+  PRE-RELEASE `epic-v<version>` (installer, blockmap, epic.yml, SHA256SUMS.txt) and copy the same files onto
+  the rolling pre-release `epic-latest`, the update feed. Pre-releases are never GitHub's Latest, so EQAI's
+  Latest release and its own updater are untouched. The build is unsigned.
 - NOT RENAMED: the What's New and voice-pack links still point at kaltinril/everquest-companion (the assets
-  live there), `communityReleaseNotes.ts` (history), and `publish-release.sh` / `community-release.yml`,
-  which still assume kaltinril's `main_community` and repo. They need adapting before an EQL Epic release.
-- The update feed shares EQAI's `releases/latest`: GitHub's latest release there is EQAI's, which has no
-  `epic.yml`, so until EQL Epic publishes its own releases the update check finds nothing (harmless).
+  live there), and `communityReleaseNotes.ts` (history). `publish-release.sh` and `community-release.yml` are
+  kaltinril's CE release path (main_community, kaltinril's repo) and are NOT used for EQL Epic.
 
 ## Epics tab (requirements/quests.md 2026-12-15, plan F5.6) - built 2026-12-15, proven in e2e only
 

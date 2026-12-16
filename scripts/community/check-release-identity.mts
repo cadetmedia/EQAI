@@ -20,7 +20,7 @@ export const FROZEN_EXE = 'EQL Epic.exe'
 /** What resources/app-update.yml must say, exactly. */
 const UPDATE_CONFIG: Readonly<Record<string, string>> = {
   provider: 'generic',
-  url: 'https://github.com/cadetmedia/EQAI/releases/latest/download/',
+  url: 'https://github.com/cadetmedia/EQAI/releases/download/epic-latest/',
   channel: 'epic',
   updaterCacheDirName: 'eql-epic-updater'
 }

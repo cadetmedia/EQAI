@@ -1,0 +1,192 @@
+# Publish an EQL EPIC build to cadetmedia/EQAI's Releases page, on an `epic-v<version>` tag.
+#
+# EQAI's own app releases from EQAI's `main` (release.yml there, on pushes to main). This workflow
+# lives only on the EQL Epic branch and runs only on `epic-v*` tags, so neither can start the other;
+# build.yml's `v*` and community-release.yml's `community-*` do not match `epic-v*` either.
+#
+# Cut a release:  bump package.json's version, push the branch, then
+#   git tag epic-v<version> <commit> && git push origin epic-v<version>
+#
+# WHAT IT DOES, and any step failing stops the release before anything is published:
+#   1. the tag must be exactly `epic-v<package.json version>`;
+#   2. lint, and typecheck plus the unit suite (only the known reds may fail), each on its own runner
+#      beside the build; the release job publishes only once both completed with success;
+#   3. builds the engine (release) and the installer, unsigned, publishing nothing, and checks the
+#      identity every install depends on (scripts/community/check-release-identity.mts);
+#   4. creates the PRE-RELEASE `epic-v<version>` with the installer, its blockmap, epic.yml and
+#      SHA256SUMS.txt, and puts the same files on the rolling pre-release `epic-latest`, which is the
+#      update feed (electron-builder.yml `publish`). Pre-releases are never GitHub's "Latest", so
+#      EQAI's own Latest release and its download links are left alone.
+#
+# Least privilege: only the release job's token can write, and only `gh` uses it. The tag reaches
+# scripts as GITHUB_REF_NAME in env, never pasted into a `run:` body.
+
+name: epic-release
+
+on:
+  push:
+    tags: ['epic-v*']
+
+permissions: {}
+
+concurrency:
+  group: epic-release
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  unit:
+    name: Typecheck and unit tests
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: LF for the release scripts
+        shell: bash
+        run: sed -i 's/\r$//' scripts/community/*.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run deps:electron
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests (only the known reds may fail)
+        shell: bash
+        run: bash scripts/community/known-reds.sh
+
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: The tag names this version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "epic-v$version" ]; then
+            echo "STOP: tag $GITHUB_REF_NAME does not match package.json version $version (expected epic-v$version)" >&2
+            exit 1
+          fi
+          echo "releasing EQL Epic $version"
+
+      - run: npm ci
+      - run: npm run deps:electron
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            engine/target
+          key: cargo-release-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: cargo-release-${{ runner.os }}-
+
+      - name: Build the engine (release)
+        run: |
+          rustup show active-toolchain
+          npm run build:engine
+
+      - name: Build the installer (unsigned; publishes nothing)
+        run: |
+          npm run build
+          npx electron-builder --win --publish never
+
+      - name: Check the build's identity
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          node --import tsx scripts/community/check-release-identity.mts "release/$version" "$version" "eql-epic-Setup-$version.exe" --require-unpacked
+
+      - name: Stage the release files
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p stage
+          exe="eql-epic-Setup-$version.exe"
+          cp "release/$version/$exe" "release/$version/$exe.blockmap" "release/$version/epic.yml" stage/
+          (cd stage && sha256sum "$exe" > SHA256SUMS.txt)
+          ls -la stage
+
+      # Both check jobs must have COMPLETED with SUCCESS; failure, cancelled, skipped, or not
+      # finished in 40 minutes stops here, before anything is published.
+      - name: Wait for the checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for i in $(seq 1 120); do
+            states=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "Lint" or .name == "Typecheck and unit tests") | "\(.name)=\(.status)/\(.conclusion)"' | tr -d '\r')
+            echo "$states"
+            finished=$(printf '%s\n' "$states" | grep -c '=completed/' || true)
+            ok=$(printf '%s\n' "$states" | grep -c '=completed/success$' || true)
+            if [ "$finished" -gt "$ok" ]; then echo "STOP: a check job did not succeed; nothing was published" >&2; exit 1; fi
+            if [ "$ok" -eq 2 ]; then echo "checks: both green"; exit 0; fi
+            sleep 20
+          done
+          echo "STOP: the checks did not finish in 40 minutes; nothing was published" >&2
+          exit 1
+
+      - name: Create epic-v<version> and refresh epic-latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#epic-v}"
+          exe="eql-epic-Setup-$version.exe"
+          cd stage
+          cat > notes.md <<EOF
+          **EQL Epic $version**: EverQuest Legends Companion (Community Edition) with an **Epics** tab and a **Quest Items** tab.
+
+          **To install:** download \`$exe\` below and run it. It is not code-signed, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway**. EQL Epic installs as its own app, beside the official Companion, the Community Edition and EQAI, and keeps its own settings (\`%AppData%\\eql-epic\`). On first launch it copies your settings from the official Companion.
+
+          Check the download: \`SHA256SUMS.txt\` holds the installer's SHA-256.
+          EOF
+          sed -i 's/^          //' notes.md
+          gh release create "$tag" "$exe" "$exe.blockmap" epic.yml SHA256SUMS.txt \
+            --prerelease --verify-tag --title "EQL Epic $version" --notes-file notes.md
+          # The update feed: a fixed address the app asks for epic.yml (electron-builder.yml `publish`).
+          if ! gh release view epic-latest >/dev/null 2>&1; then
+            gh release create epic-latest --prerelease --target "$GITHUB_SHA" --title "EQL Epic update feed" \
+              --notes "The files EQL Epic's updater reads. To install, use the newest epic-v release instead."
+          fi
+          old=$(gh release view epic-latest --json assets --jq '.assets[].name')
+          for a in $old; do gh release delete-asset epic-latest "$a" --yes; done
+          gh release upload epic-latest "$exe" "$exe.blockmap" epic.yml SHA256SUMS.txt --clobber
+          echo "published https://github.com/$GH_REPO/releases/tag/$tag"
