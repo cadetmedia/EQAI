@@ -19,7 +19,7 @@ import { useRestored, useViewPart } from '../../lib/useViewHistory'
 
 /** Which tab the state is for: the Quests tab, or the Epics tab (the same pages, opened on the epic hub). Each
  *  keeps its own route, trail and scroll, so going between the two tabs finds each as it was left. */
-export type QuestTabScope = 'quests' | 'epics'
+export type QuestTabScope = 'quests' | 'epics' | 'questitems'
 
 const routeKey = (scope: QuestTabScope): string => `eq.${scope}.route`
 

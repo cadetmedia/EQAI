@@ -28,6 +28,7 @@ import { takeQuestStep } from './questStepPark'
 import { QuestContextProviders, useQuestLinks, useQuestPageContexts, type QuestDoors } from './questContexts'
 import { useQuestTabState, type QuestTabScope, type QuestTabState } from './useQuestTabState'
 import { EPICS_HUB_LABEL, EpicsHub } from './EpicsHub'
+import { QUEST_ITEMS_HUB_LABEL, QuestItemsHub } from './QuestItemsHub'
 import { useQuestEvidenceServed } from './useQuestEvidence'
 import { LogStillReadingNote } from '../../components/LogReadInline'
 
@@ -156,6 +157,7 @@ function RouteBody({ data, tab, prog, links, myClasses, rg, onOpenNode, scope }:
     )
   }
   if (scope === 'epics') return <EpicsHub data={data} prog={prog} links={links} myClasses={myClasses} />
+  if (scope === 'questitems') return <QuestItemsHub data={data} prog={prog} links={links} />
   return (
     <QuestBrowse
       data={data}
@@ -189,7 +191,7 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
   const data = useQuestData()
   const scope = props.scope ?? 'quests'
   const tab = useQuestTabState(rootRef, !data.loading, scope)
-  const listName = scope === 'epics' ? EPICS_HUB_LABEL : 'Quests'
+  const listName = scope === 'epics' ? EPICS_HUB_LABEL : scope === 'questitems' ? QUEST_ITEMS_HUB_LABEL : 'Quests'
   const prog = useQuestTabProgress(data)
   const evidenceServed = useQuestEvidenceServed()
   const myClasses = useMyClasses()

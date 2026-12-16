@@ -4602,6 +4602,30 @@ Traps
 - Not built: the epic keep list's fold stays on the Quests Plan page (F5.6 says it could move here).
   Not seen in game; e2e `tests/e2e/epics.e2e.mts`.
 
+## Quest Items tab (requirements/quests.md 2026-12-16) - built 2026-12-16, proven in e2e only
+
+- What: a sidebar row "Quest Items" under Epics (view `questitems`, beta). Like the Epics tab it is the Quests view
+  with a scope (`QuestsView` `scope: 'questitems'`, own route `eq.questitems.route`), whose list route draws
+  `features/quests/QuestItemsHub.tsx`; a quest's name opens its page in the tab, "← Quest Items" returns.
+- The pure half is `shared/quests/questItemCleanup.ts`: `heldByStorage` (the exports' per-storage counts,
+  storageSnapshots.ts, folded by `questCountKey`), `questItemUsesIndex` (the pack's `usedBy` under the quest's words
+  and the item's page name, the Plane of Sky item lists, the plan, the era), `isQuestItem`, `rankQuestItem`,
+  `questItemCleanup`, `questItemsShown`.
+- WHICH ITEMS (law): the item page's QUEST ITEM tag (pack `flags` Quest / Quest Item); or an epic, Sky or planned quest
+  needs it; or a quest needs it and it is NO DROP / NO TRADE / LORE (ItemMarks), or the item data links it to a quest
+  and it is no-trade. A tradeable good a low quest names (Rations, Water Flasks, Bone Chips) is NOT listed: the tab
+  would otherwise advise destroying food. A reward alone is not a quest item.
+- THE RANK (law): Epic (never "Can delete", whatever era or level; an epic is never treated as out of era here) >
+  In your plan > High level (highest in-era quest 46+, or any Sky quest) > Mid (30-45, or no stated level) > Low
+  (<30, or 20+ levels under the character's level from the log) > Out of era (every quest out of era: `questOutOfEra`,
+  the date from `questLockLabel` when the expansion is dated) > No known quest (tagged, no quest in the data). The
+  last three are "Can delete" with the reason in words. Inside a tier: level, then how many quests. An item's quests
+  are named epics first, then the plan, then by level.
+- The export prompt is always on top: "none" (no export), "stale" (over 12 hours) or "fresh", with the windows to
+  open (`INVENTORY_EXPORT_WINDOWS`) and `/outputfile inventory`.
+- Not built: Sky items are ranked high whether or not their Sky quest was turned in (the Sky tab's Cleanup list
+  answers that); no per-character dismiss of a suggestion. Not seen in game; e2e `tests/e2e/quest-items.e2e.mts`.
+
 ## Epic keep list (requirements/quests.md, plan F5.5) - built 2026-12-04, proven in e2e only
 
 - What: the quest item warnings (Keep / Offer / Lost) and the Plan page's /advl Sell box also cover

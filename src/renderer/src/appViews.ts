@@ -23,6 +23,9 @@ export type View =
   // each epic's progress, its next step and where, and what is still to get with who drops it. A
   // second door into the Quests tab's own pages (features/quests/EpicsHub.tsx).
   | 'epics'
+  // QUEST ITEMS (owner, 2026-12-16): every quest item held, where it is, ranked, with what is safe to destroy
+  // (features/quests/QuestItemsHub.tsx). A third door into the Quests tab's own pages.
+  | 'questitems'
   | 'alerts'
   | 'leveling'
   // SKILLS (fork #6, 2026-11-19): every skill the log has seen go up, at its newest level.
@@ -139,6 +142,7 @@ export const VIEW_LABELS: Record<View, string> = {
   posky: 'Plane of Sky',
   quests: 'Quests',
   epics: 'Epics',
+  questitems: 'Quest Items',
   alerts: 'Alerts',
   leveling: 'Leveling',
   skills: 'Skills',
@@ -198,7 +202,7 @@ export const SPELL_AREA_LABEL = 'Spells'
  * is one word here. Kept out of `VIEW_LABELS` on purpose: a drill's Back button says "Back to
  * Quests", and the Overlays menu, Preferences and What's new keep the plain name too.
  */
-export const BETA_VIEWS: readonly View[] = ['quests', 'epics', 'collections', 'pets', 'chat']
+export const BETA_VIEWS: readonly View[] = ['quests', 'epics', 'questitems', 'collections', 'pets', 'chat']
 
 /** Is this tab marked beta in the nav? */
 export function isBetaView(view: View): boolean {
@@ -218,6 +222,7 @@ const KNOWN_VIEWS: View[] = [
   'posky',
   'quests',
   'epics',
+  'questitems',
   'alerts',
   'leveling',
   'skills',

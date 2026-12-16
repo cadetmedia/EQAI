@@ -1,0 +1,276 @@
+// shared/quests/questItemCleanup.ts — THE QUEST ITEMS TAB: every quest item the character holds, where it is, and how
+// much it matters (owner, 2026-12-16: "a tab that looks at every item marked with a quest tag in my possession (bank,
+// bags, or dragons horde etc), tells you where it is ... and then ranks them on how important they are ... if they are
+// part of any epic quest or high level quest they should be ranked higher than if they are for a low level quest ...
+// suggest that they can be deleted if low level or out of era"). Pure (tests/questItemCleanup.test.mts).
+//
+// WHICH ITEMS. A held item (any storage the exports keep: storageSnapshots.ts) is listed when
+//   - its item page carries the QUEST ITEM tag (the pack's `flags`), or
+//   - an epic, a Plane of Sky quest or a quest in the plan needs it, or
+//   - a quest needs it (the pack's `usedBy`) and it is NO DROP / NO TRADE / LORE, or the item data links it to a
+//     quest and it is no-trade.
+// A plain tradeable good a low-level quest happens to name (Rations, Water Flasks, Bone Chips) is a commodity, not a
+// quest item: listing it would advise destroying the player's food. A quest's REWARD is not a quest item by that
+// alone: the finished epic in your bags is not something a quest still wants.
+//
+// THE RANK, strongest reason first (one tier per item, the score orders within a tier):
+//   1. epic     an epic quest needs it (`isEpicQuest`): never suggested for deletion, whatever its era or level.
+//   2. plan     a quest in the Quests tab's plan needs it: you said you are doing that quest.
+//   3. high     its highest in-era quest is level 46 or more, or a Plane of Sky quest needs it.
+//   4. mid      level 30 to 45, or a quest that states no level.
+//   5. low      under level 30, or 20+ levels under the character: DELETE suggested.
+//   6. outOfEra every quest that needs it is out of era on this server (not out yet, or a release left out):
+//               DELETE suggested, unless you are saving it for that expansion.
+//   7. unknown  tagged QUEST ITEM but no quest in the app's data needs it: DELETE suggested, check first.
+// The score inside a tier: the level, then how many quests need it.
+
+import { HELD_STORAGES, HELD_STORAGE_LABEL, type HeldStorage, type StorageSnapshots } from '../outputs/storageSnapshots'
+
+export type QuestItemTier = 'epic' | 'plan' | 'high' | 'mid' | 'low' | 'outOfEra' | 'unknown'
+
+/** One quest that needs the item, as the caller resolved it from the catalog. */
+export interface QuestItemUse {
+  page: string
+  name: string
+  minLevel?: number
+  epic: boolean
+  /** a Plane of Sky quest (no catalog level: Sky is the endgame of the era, ranked high) */
+  sky?: boolean
+  /** out of era on this server (`questOutOfEra`) */
+  outOfEra: boolean
+  /** "Dec 8" when it opens with a dated expansion, else "Out of era" (questLockLabel) */
+  lock?: string
+  inPlan: boolean
+}
+
+export interface QuestItemWhere {
+  storage: HeldStorage
+  label: string
+  count: number
+}
+
+export interface QuestItemRow {
+  key: string
+  name: string
+  total: number
+  where: QuestItemWhere[]
+  uses: QuestItemUse[]
+  tier: QuestItemTier
+  score: number
+  /** the highest level among the in-era quests that need it */
+  level?: number
+  /** the row suggests the item can be destroyed */
+  canDelete: boolean
+  /** why, in the player's words */
+  reason: string
+  /** NO TRADE / LORE: once destroyed it cannot be bought or traded back */
+  noTrade: boolean
+}
+
+/** What the caller knows of one held item name (the item marks and the quest pack's flags). */
+export interface QuestItemMarks {
+  /** the item page carries the QUEST ITEM tag (the pack's `flags`: Quest, Quest Item) */
+  tagged?: boolean
+  /** the item data ties it to a quest in any way (ItemMarks.quest: the tag OR a related-quest link) */
+  quest: boolean
+  /** NO DROP / NO TRADE / LORE: no commodity, and once destroyed it cannot be bought or traded back */
+  noTrade: boolean
+}
+
+export const HIGH_LEVEL = 46
+export const LOW_LEVEL = 30
+/** a quest this many levels under the character is one it has outgrown */
+export const OUTLEVELED_BY = 20
+
+export const TIER_LABEL: Record<QuestItemTier, string> = {
+  epic: 'Epic',
+  plan: 'In your plan',
+  high: 'High level',
+  mid: 'Mid level',
+  low: 'Low level',
+  outOfEra: 'Out of era',
+  unknown: 'No known quest'
+}
+
+const TIER_ORDER: readonly QuestItemTier[] = ['epic', 'plan', 'high', 'mid', 'low', 'outOfEra', 'unknown']
+
+/** Each item's copies by storage, under the caller's counting key, with the first spelling seen as its name. */
+export function heldByStorage(s: StorageSnapshots | undefined, fold: (name: string) => string): Map<string, { name: string; where: QuestItemWhere[] }> {
+  const out = new Map<string, { name: string; where: QuestItemWhere[] }>()
+  if (s === undefined) return out
+  for (const storage of HELD_STORAGES) {
+    const snap = s[storage]
+    if (snap === undefined) continue
+    for (const [name, n] of Object.entries(snap.counts)) {
+      if (n <= 0) continue
+      const key = fold(name)
+      const row = out.get(key) ?? { name: name.replace(/ \+\d+$/, ''), where: [] }
+      const same = row.where.find((w) => w.storage === storage)
+      if (same) same.count += n
+      else row.where.push({ storage, label: HELD_STORAGE_LABEL[storage], count: n })
+      out.set(key, row)
+    }
+  }
+  return out
+}
+
+const levelOf = (u: QuestItemUse): number | undefined => (u.sky === true ? HIGH_LEVEL : u.minLevel)
+
+function plural(n: number, one: string): string {
+  return `${String(n)} ${one}${n === 1 ? '' : 's'}`
+}
+
+function questList(uses: readonly QuestItemUse[]): string {
+  const names = uses.slice(0, 2).map((u) => u.name)
+  return names.join(', ') + (uses.length > 2 ? ` and ${plural(uses.length - 2, 'more quest')}` : '')
+}
+
+type Rank = Pick<QuestItemRow, 'tier' | 'score' | 'level' | 'canDelete' | 'reason'>
+
+const UNKNOWN_TAGGED = 'Tagged as a quest item, but no quest in the app’s data needs it. Probably safe to destroy: check its item page first.'
+
+/** The reasons that settle the rank before levels: an epic, the plan, no quest at all, every quest out of era. */
+function settledRank(uses: readonly QuestItemUse[], inEra: readonly QuestItemUse[], marks: QuestItemMarks, base: Pick<Rank, 'score' | 'level'>): Rank | null {
+  const epics = uses.filter((u) => u.epic)
+  if (epics.length > 0) return { tier: 'epic', ...base, canDelete: false, reason: `Keep: ${questList(epics)} needs it.` }
+  const planned = uses.filter((u) => u.inPlan)
+  if (planned.length > 0) return { tier: 'plan', ...base, canDelete: false, reason: `Keep: ${questList(planned)} is in your plan.` }
+  if (uses.length === 0) return { tier: 'unknown', score: 0, canDelete: true, reason: marks.quest ? UNKNOWN_TAGGED : 'No quest in the app’s data needs it.' }
+  if (inEra.length > 0) return null
+  const lock = uses.find((u) => u.lock !== undefined && u.lock !== 'Out of era')?.lock
+  const when = lock === undefined ? 'is out of era on this server' : `opens with its expansion on ${lock}`
+  return { tier: 'outOfEra', score: base.score, canDelete: true, reason: `Every quest that needs it ${when} (${questList(uses)}). Safe to destroy unless you are saving it for then.` }
+}
+
+/** The rank by the highest in-era quest level, the Plane of Sky and the character's own level. */
+function levelRank(inEra: readonly QuestItemUse[], base: { score: number; level?: number }, charLevel?: number): Rank {
+  const { level } = base
+  const list = questList(inEra)
+  const sky = inEra.some((u) => u.sky === true)
+  if (sky || (level !== undefined && level >= HIGH_LEVEL)) {
+    return { tier: 'high', ...base, canDelete: false, reason: `Keep: ${sky ? 'a Plane of Sky quest' : `a level ${String(level)} quest`} needs it (${list}).` }
+  }
+  if (level === undefined) return { tier: 'mid', ...base, canDelete: false, reason: `A quest with no stated level needs it (${list}).` }
+  const under = charLevel === undefined ? 0 : charLevel - level
+  if (level < LOW_LEVEL || under >= OUTLEVELED_BY) {
+    const why = under >= OUTLEVELED_BY ? `a level ${String(level)} quest, ${String(under)} levels under you` : `only a level ${String(level)} quest`
+    return { tier: 'low', ...base, canDelete: true, reason: `Low value: ${why} needs it (${list}). Safe to destroy unless you mean to do it.` }
+  }
+  return { tier: 'mid', ...base, canDelete: false, reason: `A level ${String(level)} quest needs it (${list}).` }
+}
+
+/** The tier, the deletion advice and the words for one item. */
+export function rankQuestItem(uses: readonly QuestItemUse[], marks: QuestItemMarks, charLevel?: number): Rank {
+  const inEra = uses.filter((u) => !u.outOfEra)
+  const levels = inEra.map(levelOf).filter((l): l is number => l !== undefined)
+  const level = levels.length === 0 ? undefined : Math.max(...levels)
+  const base = { score: (level ?? 0) * 10 + Math.min(uses.length, 9), ...(level === undefined ? {} : { level }) }
+  return settledRank(uses, inEra, marks, base) ?? levelRank(inEra, base, charLevel)
+}
+
+const weight = (u: QuestItemUse): number => (u.epic ? 2000 : 0) + (u.inPlan ? 1000 : 0) + (u.outOfEra ? 0 : 500) + (levelOf(u) ?? 0)
+const byWeight = (a: QuestItemUse, b: QuestItemUse): number => weight(b) - weight(a) || a.name.localeCompare(b.name)
+
+/** Is the held item a quest item (the header's WHICH ITEMS)? */
+export function isQuestItem(uses: readonly QuestItemUse[], marks: QuestItemMarks): boolean {
+  if (marks.tagged === true) return true
+  if (uses.some((u) => u.epic || u.sky === true || u.inPlan)) return true
+  return marks.noTrade && (uses.length > 0 || marks.quest)
+}
+
+export interface QuestItemCleanupInput {
+  held: ReadonlyMap<string, { name: string; where: QuestItemWhere[] }>
+  /** the quests that need an item, by counting key (empty when none) */
+  usesOf: (key: string) => QuestItemUse[]
+  /** the item marks by counting key, for the names the item data knows */
+  marksOf: (key: string) => QuestItemMarks | undefined
+  charLevel?: number
+  /** the name to show for a counting key (the export's own spelling is folded away), when the data knows one */
+  nameOf?: (key: string) => string | undefined
+}
+
+/** Every held quest item, ranked: tier order, then score, then name. */
+export function questItemCleanup(i: QuestItemCleanupInput): QuestItemRow[] {
+  const rows: QuestItemRow[] = []
+  for (const [key, h] of i.held) {
+    // the quests that matter most first: epics, the plan, then by level (the row and its reason name them in order)
+    const uses = [...i.usesOf(key)].sort(byWeight)
+    const marks = i.marksOf(key) ?? { quest: false, noTrade: false }
+    if (!isQuestItem(uses, marks)) continue
+    const total = h.where.reduce((s, w) => s + w.count, 0)
+    const where = [...h.where].sort((a, b) => b.count - a.count)
+    rows.push({ key, name: i.nameOf?.(key) ?? h.name, total, where, uses, ...rankQuestItem(uses, marks, i.charLevel), noTrade: marks.noTrade })
+  }
+  return rows.sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || b.score - a.score || a.name.localeCompare(b.name))
+}
+
+/** "Bank 2 · Dragon's Hoard 1". */
+export function questItemWhereLine(where: readonly QuestItemWhere[]): string {
+  return where.map((w) => `${w.label} ${String(w.count)}`).join(' · ')
+}
+
+export interface QuestItemSummary {
+  total: number
+  canDelete: number
+  byTier: Record<QuestItemTier, number>
+}
+
+export function questItemSummary(rows: readonly QuestItemRow[]): QuestItemSummary {
+  const byTier = Object.fromEntries(TIER_ORDER.map((t) => [t, 0])) as Record<QuestItemTier, number>
+  for (const r of rows) byTier[r.tier] += 1
+  return { total: rows.length, canDelete: rows.filter((r) => r.canDelete).length, byTier }
+}
+
+/** The rows a filter keeps: every row, the ones to keep, or the deletion suggestions. */
+export function questItemsShown(rows: readonly QuestItemRow[], show: 'all' | 'keep' | 'delete', storage: HeldStorage | 'any' = 'any'): QuestItemRow[] {
+  return rows.filter((r) => (show === 'all' || (show === 'delete') === r.canDelete) && (storage === 'any' || r.where.some((w) => w.storage === storage)))
+}
+
+export { TIER_ORDER as QUEST_ITEM_TIERS }
+
+/** What the uses index reads: the quest catalog and pack, the Sky quests, the plan, and the era answers. */
+export interface QuestItemUsesInput {
+  quests: readonly { page: string; name: string; minLevel?: number; eraTag?: string; startZone?: string }[]
+  /** the hydrated pack's items (`usedBy` filled), keyed by the quest's words */
+  items: Readonly<Record<string, { usedBy?: string[]; page?: string }>>
+  isEpic: (page: string) => boolean
+  outOfEra: (page: string) => boolean
+  lock: (page: string) => string
+  plan: readonly string[]
+  sky: readonly { name: string; items: readonly { name: string }[] }[]
+  fold: (name: string) => string
+}
+
+/** The quests that need each item, by counting key: the pack's `usedBy` (under the quest's words and the item's page
+ *  name both) and the Plane of Sky quests' item lists. */
+export function questItemUsesIndex(i: QuestItemUsesInput): Map<string, QuestItemUse[]> {
+  const byPage = new Map(i.quests.map((q) => [q.page, q]))
+  const plan = new Set(i.plan)
+  const out = new Map<string, QuestItemUse[]>()
+  const add = (key: string, u: QuestItemUse): void => {
+    const list = out.get(key) ?? []
+    if (!list.some((x) => x.page === u.page)) list.push(u)
+    out.set(key, list)
+  }
+  for (const [name, info] of Object.entries(i.items)) {
+    const keys = new Set([i.fold(name), ...(info.page === undefined ? [] : [i.fold(info.page)])])
+    for (const page of info.usedBy ?? []) {
+      const q = byPage.get(page)
+      if (q === undefined) continue
+      const use: QuestItemUse = {
+        page,
+        name: q.name,
+        ...(q.minLevel === undefined ? {} : { minLevel: q.minLevel }),
+        epic: i.isEpic(page),
+        outOfEra: i.outOfEra(page),
+        lock: i.lock(page),
+        inPlan: plan.has(page)
+      }
+      for (const k of keys) add(k, use)
+    }
+  }
+  for (const q of i.sky) {
+    for (const it of q.items) add(i.fold(it.name), { page: q.name, name: q.name, epic: false, sky: true, outOfEra: false, inPlan: false })
+  }
+  return out
+}
