@@ -23,6 +23,13 @@
 //               DELETE suggested, unless you are saving it for that expansion.
 //   7. unknown  tagged QUEST ITEM but no quest in the app's data needs it: DELETE suggested, check first.
 // The score inside a tier: the level, then how many quests need it.
+//
+// A QUEST COUNTS AS WHAT IT LEADS TO (owner, 2026-12-16: "did you check to see if any of the lower level quests were
+// tied to any epic or high level quest as a sub/pre quest?"). A quest that is another's prerequisite (`prereqQuests`),
+// or whose reward is the only way to get an item another quest needs (the graph's sub-quest rule, questTemplate.ts
+// `rewardQuestOf`), leads to it, at any depth. Its items rank as the most important quest it leads to when that one
+// matters more: the Monk sash quests' items rank Epic, a level 20 quest feeding a level 55 one ranks High. Its own era
+// still decides "out of era": a step you cannot do now is no step toward anything.
 
 import { HELD_STORAGES, HELD_STORAGE_LABEL, type HeldStorage, type StorageSnapshots } from '../outputs/storageSnapshots'
 
@@ -41,6 +48,11 @@ export interface QuestItemUse {
   /** "Dec 8" when it opens with a dated expansion, else "Out of era" (questLockLabel) */
   lock?: string
   inPlan: boolean
+  /** the most important quest this one leads to (it is that quest's prerequisite, or its reward is an item that
+   *  quest needs, at any depth): ranked as that quest when it matters more (The Lost Circle → Monk Epic Quest) */
+  leadsTo?: QuestItemUse
+  /** set by `effectiveUse`: this use ranks as its `leadsTo` */
+  lifted?: true
 }
 
 export interface QuestItemWhere {
@@ -116,12 +128,25 @@ export function heldByStorage(s: StorageSnapshots | undefined, fold: (name: stri
 
 const levelOf = (u: QuestItemUse): number | undefined => (u.sky === true ? HIGH_LEVEL : u.minLevel)
 
+/** The use as it ranks: lifted to the quest it leads to when that one matters more (its own era kept). */
+export function effectiveUse(u: QuestItemUse): QuestItemUse {
+  const top = u.leadsTo
+  if (top === undefined || weight(top) <= weight(u)) return u
+  const lvl = Math.max(levelOf(u) ?? 0, top.outOfEra ? 0 : (levelOf(top) ?? 0))
+  return { ...u, lifted: true, epic: u.epic || top.epic, inPlan: u.inPlan || top.inPlan, ...(top.sky === true ? { sky: true } : {}), ...(lvl > 0 ? { minLevel: lvl } : {}) }
+}
+
 function plural(n: number, one: string): string {
   return `${String(n)} ${one}${n === 1 ? '' : 's'}`
 }
 
+/** "The Lost Circle (leads to Monk Epic Quest)" when it is ranked as what it leads to. */
+function useLabel(u: QuestItemUse): string {
+  return u.lifted === true && u.leadsTo !== undefined ? `${u.name} (leads to ${u.leadsTo.name})` : u.name
+}
+
 function questList(uses: readonly QuestItemUse[]): string {
-  const names = uses.slice(0, 2).map((u) => u.name)
+  const names = uses.slice(0, 2).map(useLabel)
   return names.join(', ') + (uses.length > 2 ? ` and ${plural(uses.length - 2, 'more quest')}` : '')
 }
 
@@ -160,7 +185,8 @@ function levelRank(inEra: readonly QuestItemUse[], base: { score: number; level?
 }
 
 /** The tier, the deletion advice and the words for one item. */
-export function rankQuestItem(uses: readonly QuestItemUse[], marks: QuestItemMarks, charLevel?: number): Rank {
+export function rankQuestItem(own: readonly QuestItemUse[], marks: QuestItemMarks, charLevel?: number): Rank {
+  const uses = own.map(effectiveUse)
   const inEra = uses.filter((u) => !u.outOfEra)
   const levels = inEra.map(levelOf).filter((l): l is number => l !== undefined)
   const level = levels.length === 0 ? undefined : Math.max(...levels)
@@ -168,8 +194,10 @@ export function rankQuestItem(uses: readonly QuestItemUse[], marks: QuestItemMar
   return settledRank(uses, inEra, marks, base) ?? levelRank(inEra, base, charLevel)
 }
 
-const weight = (u: QuestItemUse): number => (u.epic ? 2000 : 0) + (u.inPlan ? 1000 : 0) + (u.outOfEra ? 0 : 500) + (levelOf(u) ?? 0)
-const byWeight = (a: QuestItemUse, b: QuestItemUse): number => weight(b) - weight(a) || a.name.localeCompare(b.name)
+function weight(u: QuestItemUse): number {
+  return (u.epic ? 2000 : 0) + (u.inPlan ? 1000 : 0) + (u.outOfEra ? 0 : 500) + (levelOf(u) ?? 0)
+}
+const byWeight = (a: QuestItemUse, b: QuestItemUse): number => weight(effectiveUse(b)) - weight(effectiveUse(a)) || a.name.localeCompare(b.name)
 
 /** Is the held item a quest item (the header's WHICH ITEMS)? */
 export function isQuestItem(uses: readonly QuestItemUse[], marks: QuestItemMarks): boolean {
@@ -232,7 +260,9 @@ export { TIER_ORDER as QUEST_ITEM_TIERS }
 export interface QuestItemUsesInput {
   quests: readonly { page: string; name: string; minLevel?: number; eraTag?: string; startZone?: string }[]
   /** the hydrated pack's items (`usedBy` filled), keyed by the quest's words */
-  items: Readonly<Record<string, { usedBy?: string[]; page?: string }>>
+  items: Readonly<Record<string, { usedBy?: string[]; page?: string; sources?: readonly { kind: string; from?: string }[] }>>
+  /** the quests a quest needs first (`QuestDetail.prereqQuests`) */
+  prereqs: (page: string) => readonly string[] | undefined
   isEpic: (page: string) => boolean
   outOfEra: (page: string) => boolean
   lock: (page: string) => string
@@ -246,6 +276,12 @@ export interface QuestItemUsesInput {
 export function questItemUsesIndex(i: QuestItemUsesInput): Map<string, QuestItemUse[]> {
   const byPage = new Map(i.quests.map((q) => [q.page, q]))
   const plan = new Set(i.plan)
+  const own = (page: string): QuestItemUse | undefined => {
+    const q = byPage.get(page)
+    if (q === undefined) return undefined
+    return { page, name: q.name, ...(q.minLevel === undefined ? {} : { minLevel: q.minLevel }), epic: i.isEpic(page), outOfEra: i.outOfEra(page), lock: i.lock(page), inPlan: plan.has(page) }
+  }
+  const leadsTo = questLeadsTo(i, own)
   const out = new Map<string, QuestItemUse[]>()
   const add = (key: string, u: QuestItemUse): void => {
     const list = out.get(key) ?? []
@@ -255,17 +291,10 @@ export function questItemUsesIndex(i: QuestItemUsesInput): Map<string, QuestItem
   for (const [name, info] of Object.entries(i.items)) {
     const keys = new Set([i.fold(name), ...(info.page === undefined ? [] : [i.fold(info.page)])])
     for (const page of info.usedBy ?? []) {
-      const q = byPage.get(page)
-      if (q === undefined) continue
-      const use: QuestItemUse = {
-        page,
-        name: q.name,
-        ...(q.minLevel === undefined ? {} : { minLevel: q.minLevel }),
-        epic: i.isEpic(page),
-        outOfEra: i.outOfEra(page),
-        lock: i.lock(page),
-        inPlan: plan.has(page)
-      }
+      const base = own(page)
+      if (base === undefined) continue
+      const top = leadsTo(page)
+      const use = top === undefined ? base : { ...base, leadsTo: top }
       for (const k of keys) add(k, use)
     }
   }
@@ -273,4 +302,48 @@ export function questItemUsesIndex(i: QuestItemUsesInput): Map<string, QuestItem
     for (const it of q.items) add(i.fold(it.name), { page: q.name, name: q.name, epic: false, sky: true, outOfEra: false, inPlan: false })
   }
   return out
+}
+
+/** Which quests each quest leads to: its prerequisite of, and the quests needing an item only its reward gives. */
+function feedsOf(i: QuestItemUsesInput): Map<string, Set<string>> {
+  const feeds = new Map<string, Set<string>>()
+  const link = (from: string, to: string): void => {
+    if (from === to) return
+    const set = feeds.get(from) ?? new Set<string>()
+    set.add(to)
+    feeds.set(from, set)
+  }
+  for (const q of i.quests) for (const p of i.prereqs(q.page) ?? []) link(p, q.page)
+  for (const info of Object.values(i.items)) {
+    const src = info.sources ?? []
+    // the item's only way in is a quest's reward (a second kind of source makes it no sub-quest: questItemKinds)
+    if (src.length === 0 || !src.every((s) => s.kind === 'questReward')) continue
+    const givers = src.flatMap((x) => (x.from === undefined ? [] : [x.from]))
+    for (const to of info.usedBy ?? []) givers.forEach((from) => link(from, to))
+  }
+  return feeds
+}
+
+/** The most important quest each quest leads to, at any depth (cycles stop), when it matters more than the quest. */
+function questLeadsTo(i: QuestItemUsesInput, own: (page: string) => QuestItemUse | undefined): (page: string) => QuestItemUse | undefined {
+  const feeds = feedsOf(i)
+  const memo = new Map<string, QuestItemUse | null>()
+  const best = (page: string, seen: Set<string>): QuestItemUse | null => {
+    const hit = memo.get(page)
+    if (hit !== undefined) return hit
+    let top: QuestItemUse | null = null
+    for (const to of feeds.get(page) ?? []) {
+      if (seen.has(to)) continue
+      const next = new Set(seen).add(to)
+      for (const c of [own(to), best(to, next)]) if (c != null && (top === null || weight(c) > weight(top))) top = c
+    }
+    // kept for every page: a cycle can only shorten what a page reaches, never invent a quest it does not lead to
+    memo.set(page, top)
+    return top
+  }
+  return (page) => {
+    const self = own(page)
+    const top = best(page, new Set([page]))
+    return top !== null && self !== undefined && weight(top) > weight(self) ? top : undefined
+  }
 }

@@ -4621,6 +4621,14 @@ Traps
   the date from `questLockLabel` when the expansion is dated) > No known quest (tagged, no quest in the data). The
   last three are "Can delete" with the reason in words. Inside a tier: level, then how many quests. An item's quests
   are named epics first, then the plan, then by level.
+- A QUEST COUNTS AS WHAT IT LEADS TO (owner, 2026-12-16: "did you check to see if any of the lower level quests
+  were tied to any epic or high level quest as a sub/pre quest?"). `questItemUsesIndex` links a quest to the quests
+  it feeds: it is in their `prereqQuests`, or its reward is the ONLY source of an item they need (every source row
+  `questReward`: questTemplate.ts `rewardQuestOf`'s rule), at any depth, cycles stopped. Each use carries `leadsTo`,
+  the most important quest reached; `effectiveUse` ranks it as that quest (epic, plan, the higher level) when that
+  matters more, its own era kept. The reason names it: "Monk Sash Quests (leads to Monk Epic Quest)". Measured on
+  2026-12-16's data: 63 quests lead to a more important one and 127 items change tier (the Monk sash and headband
+  quests, Zimel's Blades, Bottle of Red Wine, Broom of Trilon, Shovel of Ponz: level 1-20 quests feeding epics).
 - The export prompt is always on top: "none" (no export), "stale" (over 12 hours) or "fresh", with the windows to
   open (`INVENTORY_EXPORT_WINDOWS`) and `/outputfile inventory`.
 - Not built: Sky items are ranked high whether or not their Sky quest was turned in (the Sky tab's Cleanup list

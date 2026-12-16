@@ -77,6 +77,7 @@ test('the uses index reads the pack under both spellings, the plan and the Sky l
   const idx = questItemUsesIndex({
     quests: [{ page: 'P', name: 'P quest', minLevel: 20 }],
     items: { 'claw of x': { usedBy: ['P'], page: 'Claw of X (Item)' } },
+    prereqs: () => undefined,
     isEpic: () => false,
     outOfEra: () => false,
     lock: () => 'Out of era',
@@ -112,4 +113,50 @@ test("an item's quests are named most important first", () => {
   const rows = questItemCleanup({ held, usesOf: () => [use({ page: 'a', name: 'A', minLevel: 1 }), use({ page: 'b', name: 'B', minLevel: 46 })], marksOf: () => MARKS })
   assert.deepEqual(rows[0]?.uses.map((u) => u.name), ['B', 'A'])
   assert.match(rows[0]?.reason ?? '', /level 46 quest needs it \(B, A\)/)
+})
+
+const chainIndex = (prereqs: Record<string, string[]>, items: Record<string, { usedBy?: string[]; sources?: { kind: string; from?: string }[] }>): ReturnType<typeof questItemUsesIndex> =>
+  questItemUsesIndex({
+    quests: [
+      { page: 'Sash', name: 'Monk Sash Quests', minLevel: 10 },
+      { page: 'Circle', name: 'The Lost Circle', minLevel: 20 },
+      { page: 'Epic', name: 'Monk Epic Quest', minLevel: 46 },
+      { page: 'Feeder', name: 'Feeder Quest', minLevel: 15 },
+      { page: 'Big', name: 'Big Quest', minLevel: 55 },
+      { page: 'Alone', name: 'Alone Quest', minLevel: 12 }
+    ],
+    items,
+    prereqs: (p) => prereqs[p],
+    isEpic: (p) => p === 'Epic',
+    outOfEra: () => false,
+    lock: () => 'Out of era',
+    plan: [],
+    sky: [],
+    fold: questCountKey
+  })
+
+test('a sub- or pre-quest of an epic ranks as the epic, at any depth (prereqQuests)', () => {
+  const idx = chainIndex({ Epic: ['Circle'], Circle: ['Sash'] }, { 'sash cloth': { usedBy: ['Sash'] }, 'lone bone': { usedBy: ['Alone'] } })
+  const u = idx.get('sash cloth')?.[0]
+  assert.equal(u?.leadsTo?.name, 'Monk Epic Quest')
+  const r = rankQuestItem(idx.get('sash cloth') ?? [], MARKS)
+  assert.deepEqual([r.tier, r.canDelete], ['epic', false])
+  assert.match(r.reason, /Monk Sash Quests \(leads to Monk Epic Quest\)/)
+  assert.equal(idx.get('lone bone')?.[0]?.leadsTo, undefined, 'a quest that leads nowhere keeps its own rank')
+  assert.equal(rankQuestItem(idx.get('lone bone') ?? [], MARKS).tier, 'low')
+})
+
+test("a quest whose reward is the only way to get another quest's item leads to that quest", () => {
+  const idx = chainIndex({}, { 'feeder bit': { usedBy: ['Feeder'] }, 'feeder prize': { usedBy: ['Big'], sources: [{ kind: 'questReward', from: 'Feeder' }] } })
+  const r = rankQuestItem(idx.get('feeder bit') ?? [], MARKS)
+  assert.deepEqual([r.tier, r.level, r.canDelete], ['high', 55, false])
+  assert.match(r.reason, /Feeder Quest \(leads to Big Quest\)/)
+  // a reward the item can also be got another way is no sub-quest
+  const idx2 = chainIndex({}, { 'feeder bit': { usedBy: ['Feeder'] }, 'feeder prize': { usedBy: ['Big'], sources: [{ kind: 'questReward', from: 'Feeder' }, { kind: 'drop', from: 'a rat' }] } })
+  assert.equal(rankQuestItem(idx2.get('feeder bit') ?? [], MARKS).tier, 'low')
+})
+
+test('a cycle of prerequisites ends', () => {
+  const idx = chainIndex({ Sash: ['Circle'], Circle: ['Sash'] }, { x: { usedBy: ['Sash'] } })
+  assert.equal(idx.get('x')?.[0]?.leadsTo?.name, 'The Lost Circle')
 })

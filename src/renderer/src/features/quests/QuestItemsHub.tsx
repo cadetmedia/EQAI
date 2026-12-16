@@ -134,6 +134,7 @@ function useUses(data: QuestTabData, plan: readonly string[]): Map<string, Quest
     return questItemUsesIndex({
       quests: data.quests,
       items: data.items,
+      prereqs: (p) => data.details[p]?.prereqQuests,
       isEpic: epic,
       outOfEra: (p) => {
         const q = data.byPage.get(p)
