@@ -1,6 +1,6 @@
 {
   "name": "eql-epic",
-  "version": "0.1.76",
+  "version": "0.1.77",
   "license": "(MIT AND FSL-1.1-MIT)",
   "description": "EQL Epic: EverQuest Legends companion with epic quest and quest item tracking",
   "main": "./out/main/index.js",

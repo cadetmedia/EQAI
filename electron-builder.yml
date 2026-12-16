@@ -191,7 +191,8 @@ asarUnpack:
 # `electron-builder install-app-deps`), or it would ship built against the wrong ABI.
 npmRebuild: false
 
-# EQL EPIC'S FEED: the rolling pre-release `epic-latest` on cadetmedia/EQL-Epic, which
+# EQL EPIC'S FEED: the rolling pre-release `epic-latest` on cadetmedia/EQAI (to be renamed EQL-Epic; the
+# feed keeps the name the repo has now, so a release never points at a name that does not exist yet), which
 # .github/workflows/epic-release.yml refreshes with each `epic-v<version>` release. A fixed tag,
 # not /releases/latest/: EQAI's own app owns that repo's Latest release. The file is epic.yml.
 # The CE's original note follows (its feed was kaltinril's /releases/latest/ and test.yml):
@@ -210,7 +211,7 @@ npmRebuild: false
 # whatever the version looks like (test.20 shipped with this same name).
 publish:
   - provider: generic
-    url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/
+    url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/
     channel: epic
 
 win:

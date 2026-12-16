@@ -63,7 +63,7 @@ test('the ids existing installs depend on have not moved', () => {
   assert.equal(builder.nsis.guid, undefined, 'a set guid replaces the one made from appId')
   assert.deepEqual(builder.publish, [
     '- provider: generic',
-    'url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/',
+    'url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/',
     'channel: epic'
   ])
   assert.equal(pkg.name, 'eql-epic')
@@ -94,7 +94,7 @@ const VERSION = '0.1.55'
 const EXE = `eql-epic-Setup-${VERSION}.exe`
 const GOOD_UPDATE_CONFIG = [
   'provider: generic',
-  'url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/',
+  'url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/',
   'channel: epic',
   'updaterCacheDirName: eql-epic-updater',
   ''

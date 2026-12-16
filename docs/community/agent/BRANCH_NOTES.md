@@ -4585,14 +4585,16 @@ The build on cadetmedia/EQL-Epic `claude/vigilant-meitner-we6rai` (the CE plus t
 named **EQL Epic**. It is a separate app, not an update of the CE: appId `com.cadetmedia.eql-epic`,
 executableName `EQL Epic`, package name `eql-epic` (install folder and updater cache), PROD_DIR_NAME `eql-epic`
 (settings), nsis shortcut and productName `EQL Epic`, installer `eql-epic-Setup-${version}.exe`, and the update
-feed `https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/` on channel `epic` (so the file is `epic.yml`).
+feed `https://github.com/cadetmedia/EQAI/releases/download/epic-latest/` on channel `epic` (so the file is `epic.yml`).
 `tests/communityIdentity.test.mts` and `scripts/community/check-release-identity.mts` pin them. Once a
 release is out these never move again, for the same reasons the CE's never did.
 
 - The seed source stays the OFFICIAL app's `%APPDATA%\everquest-companion` (copy, never move).
 - `installer.nsh`'s eqLeaveSharedFolder macro is the CE's migration and never fires for a fresh EQL Epic
   install; its target folder now reads `eql-epic` so it can never move an install into the CE's folder.
-- THE REPO WAS cadetmedia/EQAI until 2026-12-16 (renamed for the owner). 0.1.76 shipped with the feed at
+- THE REPO IS TO BE RENAMED cadetmedia/EQAI -> cadetmedia/EQL-Epic (the owner does it in GitHub's settings; this
+  session cannot). Until it is, the FEED stays on the EQAI name (0.1.77, 2026-12-16), so no release points at a name
+  that does not exist; after the rename, a release may move it to EQL-Epic. 0.1.76 shipped with the feed at
   `cadetmedia/EQAI/releases/download/epic-latest/`; GitHub redirects the old name, so those installs still
   update. NEVER create a new repo named cadetmedia/EQAI: it would end that redirect and strand them, and
   EQAI's own installs, which ask the old name too.
