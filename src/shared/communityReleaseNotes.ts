@@ -28,6 +28,40 @@ export interface CommunityRelease {
 
 export const COMMUNITY_RELEASE_NOTES: readonly CommunityRelease[] = [
   {
+    "version": "0.1.77",
+    "date": "2026-12-16",
+    "title": "EQL Epic, Epics and Quest Items tabs, live quest item drop notes",
+    "groups": [
+      {
+        "heading": "EQL Epic",
+        "items": [
+          {
+            "text": "This build is now its own app, EQL Epic. It installs beside the EQ Legends Companion and the Community Edition, with its own settings, and copies your settings from the Companion the first time it starts."
+          }
+        ]
+      },
+      {
+        "heading": "Epics",
+        "items": [
+          {
+            "text": "A new Epics tab in the sidebar: every class epic with its steps, what you still need, which mob drops it and where, and what to do next. It notes the steps you finished since you last looked."
+          }
+        ]
+      },
+      {
+        "heading": "Quest Items",
+        "items": [
+          {
+            "text": "A new Quest Items tab: every quest item you hold in your bags, bank, shared bank, depot or Dragon's Hoard, where it is, and how much it matters. Epic pieces first, then your plan, then by quest level; low-level and out-of-era items are marked as safe to destroy. A quest that leads to an epic or a high-level quest counts as that quest. It asks for a fresh inventory export when yours is old."
+          },
+          {
+            "text": "Live drop notes: when a quest item drops, the Event log says whether to keep it (epic, high level, your plan) or that it can be destroyed (low level, out of era, no known quest). Keep notes also raise the \"Quest item: keep\" alert; turn that alert off in the Alerts tab to silence them."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.76",
     "date": "2026-12-15",
     "title": "Best in slot locks, zone page loot and mob cards, mini boss switch, XP Instance filter",
