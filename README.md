@@ -1,5 +1,12 @@
 <p align="center"><img src="build/icon.png" width="112" height="112" alt="The Community Edition's logo: a gold compass rose on a round navy badge"></p>
 
+> **This copy is EQL Epic** (cadetmedia/EQAI, branch `claude/vigilant-meitner-we6rai`): the Community
+> Edition below plus an **Epics** tab and a **Quest Items** tab in the sidebar. It has its own app id,
+> exe (`EQL Epic.exe`), install folder and settings folder (`%AppData%\eql-epic\`), so it installs
+> beside the official app, the Community Edition and EQAI without replacing any of them. On its first
+> launch it copies your settings from the official app's folder, as the Community Edition does.
+> Its installer is `eql-epic-Setup-<version>.exe`. The rest of this README is the Community Edition's.
+
 # EQ Legends Companion: Community Edition
 
 [![Latest release](https://img.shields.io/github/v/release/kaltinril/everquest-companion?label=release&color=d4a017)](https://github.com/kaltinril/everquest-companion/releases/latest)

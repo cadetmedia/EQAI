@@ -4579,6 +4579,25 @@ Traps
 - Names join by `questCountKey` (`questFilterWarnings.ts`), so `+N` merged names and punctuation
   variants meet the plan's spelling. Needs come from the existing `questPlanItemNeeds`.
 
+## EQL Epic: this branch's own name and install identity (owner, 2026-12-16)
+
+The build on cadetmedia/EQAI `claude/vigilant-meitner-we6rai` (the CE plus the Epics and Quest Items tabs) is
+named **EQL Epic**. It is a separate app, not an update of the CE: appId `com.cadetmedia.eql-epic`,
+executableName `EQL Epic`, package name `eql-epic` (install folder and updater cache), PROD_DIR_NAME `eql-epic`
+(settings), nsis shortcut and productName `EQL Epic`, installer `eql-epic-Setup-${version}.exe`, and the update
+feed `https://github.com/cadetmedia/EQAI/releases/latest/download/` on channel `epic` (so the file is `epic.yml`).
+`tests/communityIdentity.test.mts` and `scripts/community/check-release-identity.mts` pin them. Once a
+release is out these never move again, for the same reasons the CE's never did.
+
+- The seed source stays the OFFICIAL app's `%APPDATA%\everquest-companion` (copy, never move).
+- `installer.nsh`'s eqLeaveSharedFolder macro is the CE's migration and never fires for a fresh EQL Epic
+  install; its target folder now reads `eql-epic` so it can never move an install into the CE's folder.
+- NOT RENAMED: the What's New and voice-pack links still point at kaltinril/everquest-companion (the assets
+  live there), `communityReleaseNotes.ts` (history), and `publish-release.sh` / `community-release.yml`,
+  which still assume kaltinril's `main_community` and repo. They need adapting before an EQL Epic release.
+- The update feed shares EQAI's `releases/latest`: GitHub's latest release there is EQAI's, which has no
+  `epic.yml`, so until EQL Epic publishes its own releases the update check finds nothing (harmless).
+
 ## Epics tab (requirements/quests.md 2026-12-15, plan F5.6) - built 2026-12-15, proven in e2e only
 
 - What: a sidebar row "Epics" under Quests (view `epics`, marked beta like Quests). It is the Quests tab's

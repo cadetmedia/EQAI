@@ -1,4 +1,7 @@
-// THE IDS EVERY INSTALL IS MATCHED ON. The name players see is EQ Legends Companion CE; these stayed
+// THE IDS EVERY INSTALL IS MATCHED ON. This build is EQL Epic (cadetmedia/EQAI, 2026-12-16): its own
+// appId, exe, package, settings folder and update channel, so it installs beside the official app,
+// kaltinril's CE and EQAI. From the first EQL Epic release on, the same rule holds: these never move.
+// The CE's original note follows; there the name players saw was EQ Legends Companion CE, and these stayed
 // "test" on purpose when it changed (docs/community/plans/BASICALLY_DONE/2026-11-19-own-project.md, Part 2). A tidy
 // that "finishes the rename" here strands players:
 //   - appId makes the GUID the installer finds the existing install by;
@@ -54,18 +57,18 @@ const channelTs = readFileSync('src/main/channel.ts', 'utf8')
 const installer = readFileSync('build/installer.nsh', 'utf8')
 
 test('the ids existing installs depend on have not moved', () => {
-  assert.equal(builder.appId, 'com.kaltinril.everquest-companion.test')
-  assert.equal(builder.executableName, 'EQ Legends Companion TEST')
+  assert.equal(builder.appId, 'com.cadetmedia.eql-epic')
+  assert.equal(builder.executableName, 'EQL Epic')
   assert.equal(`${String(builder.executableName)}.exe`, FROZEN_EXE)
   assert.equal(builder.nsis.guid, undefined, 'a set guid replaces the one made from appId')
   assert.deepEqual(builder.publish, [
     '- provider: generic',
-    'url: https://github.com/kaltinril/everquest-companion/releases/latest/download/',
-    'channel: test'
+    'url: https://github.com/cadetmedia/EQAI/releases/latest/download/',
+    'channel: epic'
   ])
-  assert.equal(pkg.name, 'everquest-companion-test')
+  assert.equal(pkg.name, 'eql-epic')
   assert.equal(pkg.productName, undefined, 'a productName here would change app.getName()')
-  assert.match(channelTs, /^const PROD_DIR_NAME = 'everquest-companion-test'/m)
+  assert.match(channelTs, /^const PROD_DIR_NAME = 'eql-epic'/m)
 })
 
 test('the one-click per-user shape that puts the install folder under the package name', () => {
@@ -73,27 +76,27 @@ test('the one-click per-user shape that puts the install folder under the packag
   assert.equal(builder.nsis.perMachine, 'false')
 })
 
-test('what players see says CE', () => {
-  assert.equal(builder.productName, 'EQ Legends Companion CE')
-  assert.equal(builder.nsis.shortcutName, 'EQ Legends Companion CE')
-  assert.equal(builder.nsis.artifactName, 'everquest-companion-ce-Setup-${version}.${ext}')
+test('what players see says EQL Epic', () => {
+  assert.equal(builder.productName, 'EQL Epic')
+  assert.equal(builder.nsis.shortcutName, 'EQL Epic')
+  assert.equal(builder.nsis.artifactName, 'eql-epic-Setup-${version}.${ext}')
   assert.match(installer, /reinstall \$\{PRODUCT_NAME\}\./)
 })
 
 test("the installer's literal folders still match the package and the settings folder", () => {
-  assert.ok(installer.includes('StrCpy $INSTDIR "$LOCALAPPDATA\\Programs\\everquest-companion-test"'))
-  assert.ok(installer.includes('RMDir /r "$APPDATA\\everquest-companion-test"'))
+  assert.ok(installer.includes('StrCpy $INSTDIR "$LOCALAPPDATA\\Programs\\eql-epic"'))
+  assert.ok(installer.includes('RMDir /r "$APPDATA\\eql-epic"'))
 })
 
 // ---- the release script's guard ----------------------------------------------------------------
 
 const VERSION = '0.1.55'
-const EXE = `everquest-companion-ce-Setup-${VERSION}.exe`
+const EXE = `eql-epic-Setup-${VERSION}.exe`
 const GOOD_UPDATE_CONFIG = [
   'provider: generic',
-  'url: https://github.com/kaltinril/everquest-companion/releases/latest/download/',
-  'channel: test',
-  'updaterCacheDirName: everquest-companion-test-updater',
+  'url: https://github.com/cadetmedia/EQAI/releases/latest/download/',
+  'channel: epic',
+  'updaterCacheDirName: eql-epic-updater',
   ''
 ].join('\n')
 const GOOD_TEST_YML = [
@@ -115,7 +118,7 @@ function withBuild(change: (dir: string) => void, check: (dir: string) => void):
     mkdirSync(join(dir, 'win-unpacked', 'resources'), { recursive: true })
     writeFileSync(join(dir, 'win-unpacked', FROZEN_EXE), '')
     writeFileSync(join(dir, 'win-unpacked', 'resources', 'app-update.yml'), GOOD_UPDATE_CONFIG)
-    writeFileSync(join(dir, 'test.yml'), GOOD_TEST_YML)
+    writeFileSync(join(dir, 'epic.yml'), GOOD_TEST_YML)
     change(dir)
     check(dir)
   } finally {
@@ -142,19 +145,19 @@ test('the guard reads a CRLF update file the same way', () => {
 })
 
 const BROKEN: readonly (readonly [string, (dir: string) => void, RegExp])[] = [
-  ['the channel moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('channel: test', 'channel: latest')), /channel is latest/],
-  ['the channel is gone', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('channel: test\n', '')), /channel is undefined/],
-  ['the feed moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('kaltinril', 'jmoyers')), /url is/],
+  ['the channel moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('channel: epic', 'channel: latest')), /channel is latest/],
+  ['the channel is gone', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('channel: epic\n', '')), /channel is undefined/],
+  ['the feed moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('cadetmedia', 'jmoyers')), /url is/],
   ['the provider moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('generic', 'github')), /provider is github/],
-  ['the updater cache moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('-test-updater', '-ce-updater')), /updaterCacheDirName/],
+  ['the updater cache moved', (d) => writeFileSync(updateConfig(d), GOOD_UPDATE_CONFIG.replace('epic-updater', '-ce-updater')), /updaterCacheDirName/],
   ['a publisher name appeared', (d) => writeFileSync(updateConfig(d), `${GOOD_UPDATE_CONFIG}publisherName: someone\n`), /publisherName/],
   ['app-update.yml is missing', (d) => rmSync(updateConfig(d)), /app-update\.yml/],
   ['the exe was renamed', (d) => rmSync(join(d, 'win-unpacked', FROZEN_EXE)), /executableName changed/],
   ['win-unpacked is missing', (d) => rmSync(join(d, 'win-unpacked'), { recursive: true }), /cannot be published/],
-  ['test.yml is missing', (d) => rmSync(join(d, 'test.yml')), /did not write its update file/],
-  ['test.yml names another version', (d) => writeFileSync(join(d, 'test.yml'), GOOD_TEST_YML.replace(`version: ${VERSION}`, 'version: 0.1.54')), /names version 0\.1\.54/],
-  ['test.yml path names another installer', (d) => writeFileSync(join(d, 'test.yml'), GOOD_TEST_YML.replace(`path: ${EXE}`, 'path: other.exe')), /has path other\.exe/],
-  ['test.yml files[0] names another installer', (d) => writeFileSync(join(d, 'test.yml'), GOOD_TEST_YML.replace(`- url: ${EXE}`, '- url: other.exe')), /files\[0\]\.url other\.exe/]
+  ['epic.yml is missing', (d) => rmSync(join(d, 'epic.yml')), /did not write its update file/],
+  ['epic.yml names another version', (d) => writeFileSync(join(d, 'epic.yml'), GOOD_TEST_YML.replace(`version: ${VERSION}`, 'version: 0.1.54')), /names version 0\.1\.54/],
+  ['epic.yml path names another installer', (d) => writeFileSync(join(d, 'epic.yml'), GOOD_TEST_YML.replace(`path: ${EXE}`, 'path: other.exe')), /has path other\.exe/],
+  ['epic.yml files[0] names another installer', (d) => writeFileSync(join(d, 'epic.yml'), GOOD_TEST_YML.replace(`- url: ${EXE}`, '- url: other.exe')), /files\[0\]\.url other\.exe/]
 ]
 
 for (const [name, change, expected] of BROKEN) {
@@ -169,7 +172,7 @@ for (const [name, change, expected] of BROKEN) {
 test('the guard stops an installer name with a space', () => {
   const spaced = `everquest companion-ce-Setup-${VERSION}.exe`
   withBuild(
-    (dir) => writeFileSync(join(dir, 'test.yml'), GOOD_TEST_YML.replaceAll(EXE, spaced)),
+    (dir) => writeFileSync(join(dir, 'epic.yml'), GOOD_TEST_YML.replaceAll(EXE, spaced)),
     (dir) => assert.ok(problemsIn(dir, spaced).some((p) => /has a space/.test(p)))
   )
 })

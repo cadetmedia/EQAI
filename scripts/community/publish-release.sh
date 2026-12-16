@@ -37,7 +37,7 @@ fail() { echo "STOP: $*" >&2; exit 1; }
 
 tag="community-$version"
 dir="release/$version"
-exe="everquest-companion-ce-Setup-$version.exe"
+exe="eql-epic-Setup-$version.exe"
 [ -f "$dir/$exe" ] || fail "no installer at $dir/$exe; cut the build first (RELEASING.md step 1)"
 # The update feed (test.20 on): every install asks the newest release for test.yml, whatever the
 # version looks like (the channel is pinned in electron-builder.yml), and the blockmap lets it
@@ -163,7 +163,7 @@ fi
 echo
 echo "tag:     $tag"
 echo "target:  $target"
-echo "assets:  $dir/$exe ($(du -h "$dir/$exe" | cut -f1)), $dir/SHA256SUMS.txt, $dir/test.yml, $blockmap"
+echo "assets:  $dir/$exe ($(du -h "$dir/$exe" | cut -f1)), $dir/SHA256SUMS.txt, $dir/epic.yml, $blockmap"
 echo "notes:   from $(git log -1 --format='%h %s' "$notes_commit")"
 echo
 
@@ -179,8 +179,8 @@ fi
 # release and no install takes this one until the owner promotes it. There is no way back after
 # that: allowDowngrade is off, so a bad build can only be fixed by a newer one.
 gh release create "$tag" --repo "$repo_slug" --target "$target" --latest=false \
-  --title "EQ Legends Companion CE (Community Edition) $version" --notes-file "$notes" \
-  "$dir/$exe" "$dir/SHA256SUMS.txt" "$dir/test.yml" "$blockmap" "${extra[@]}"
+  --title "EQL Epic $version" --notes-file "$notes" \
+  "$dir/$exe" "$dir/SHA256SUMS.txt" "$dir/epic.yml" "$blockmap" "${extra[@]}"
 
 echo
 echo "Published $tag, NOT marked Latest: no install will take it yet."

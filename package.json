@@ -1,8 +1,8 @@
 {
-  "name": "everquest-companion-test",
+  "name": "eql-epic",
   "version": "0.1.76",
   "license": "(MIT AND FSL-1.1-MIT)",
-  "description": "EverQuest Legends companion â€” real-time log analysis and Plane of Sky quest tracking",
+  "description": "EQL Epic: EverQuest Legends companion with epic quest and quest item tracking",
   "main": "./out/main/index.js",
   "author": "Kaltinril",
   "private": true,

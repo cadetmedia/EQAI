@@ -84,8 +84,8 @@ async function stepBeta(page: Page): Promise<void> {
     check(`…on one line: the row is as tall as the Maps row`, one < 0.5, String(one))
   }
   // Quests, Collections and Pets (2026-12-04, appViews.ts BETA_VIEWS) carry the mark; pets-tab.e2e checks Pets' own.
-  // Quests, Collections, Pets and Chat carry the mark; Gear and Spells do not
-  check('Gear and Spells stay unmarked', (await countOf(page, '[data-testid$="-beta"]')) === 4)
+  // Quests, Epics, Quest Items, Collections, Pets and Chat carry the mark; Gear and Spells do not
+  check('Gear and Spells stay unmarked', (await countOf(page, '[data-testid$="-beta"]')) === 6)
   check('the menu is a nav landmark', (await countOf(page, 'nav[aria-label="Main menu"]')) === 1)
   check('the collapse button says what it does', (await attr(page, TOGGLE, 'aria-label')) === 'Collapse menu to icons' && (await attr(page, TOGGLE, 'aria-expanded')) === 'true')
   await shoot(page, '1-expanded-beta')

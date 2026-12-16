@@ -198,7 +198,7 @@
       DeleteRegValue HKCU "${UNINSTALL_REGISTRY_KEY}" "UninstallString"
       DeleteRegValue HKCU "${UNINSTALL_REGISTRY_KEY}" "QuietUninstallString"
     ${EndIf}
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\everquest-companion-test"
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\eql-epic"
   ${EndIf}
 !macroend
 
@@ -380,7 +380,7 @@ Var pid
 #    accidentally-empty define would be `RMDir /r "$APPDATA\"` - the entire roaming
 #    profile. TEST BUILD (this branch only, never a PR): it must stay in sync with
 #    PROD_DIR_NAME in src/main/channel.ts, which moves this build's userData to
-#    `%APPDATA%\everquest-companion-test`. NEVER widen this: `%APPDATA%\everquest-companion`
+#    `%APPDATA%\eql-epic`. NEVER widen this: `%APPDATA%\everquest-companion`
 #    is the OFFICIAL install's data (and the seed this build copies from),
 #    `%APPDATA%\eq-tools` is the pre-rename BACKUP, and `%APPDATA%\everquest-companion-dev`
 #    is the running dev app's data. None of them is ours to delete.
@@ -415,7 +415,7 @@ Var pid
   ${If} $installMode == "all"
     SetShellVarContext current
   ${EndIf}
-  RMDir /r "$APPDATA\everquest-companion-test"
+  RMDir /r "$APPDATA\eql-epic"
   ${If} $installMode == "all"
     SetShellVarContext all
   ${EndIf}

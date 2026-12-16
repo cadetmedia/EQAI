@@ -12,7 +12,7 @@ const builderAppId = readFileSync('electron-builder.yml', 'utf8')
 
 test('the installed app claims the appId the installer stamps on its shortcuts', () => {
   assert.equal(INSTALLER_APP_ID, builderAppId)
-  assert.equal(appUserModelIdFor('prod', 'C:/x/EQ Legends Companion TEST.exe'), builderAppId)
+  assert.equal(appUserModelIdFor('prod', 'C:/x/EQL Epic.exe'), builderAppId)
 })
 
 test('dev and e2e claim their own exe path, never the installed app id', () => {

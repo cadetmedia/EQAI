@@ -51,7 +51,7 @@ const minAttempts = Number(flag('--min') ?? '10')
 function liveLogFromStore(): string | undefined {
   const appData = process.env.APPDATA
   if (!appData) return undefined
-  for (const dir of ['everquest-companion-dev', 'everquest-companion-test', 'everquest-companion']) {
+  for (const dir of ['everquest-companion-dev', 'eql-epic', 'everquest-companion-test', 'everquest-companion']) {
     const p = join(appData, dir, 'everquest-companion-progress.json')
     if (!existsSync(p)) continue
     try {

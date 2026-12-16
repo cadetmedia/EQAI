@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # The frozen exe name: electron-builder.yml executableName, check-release-identity.mts FROZEN_EXE.
-$exeName = 'EQ Legends Companion TEST'
+$exeName = 'EQL Epic'
 
 $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
 if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }

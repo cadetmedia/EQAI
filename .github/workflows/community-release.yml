@@ -196,7 +196,7 @@ jobs:
             exit 0
           }
           $version = node -p "require('./package.json').version"
-          pwsh -NoProfile -File scripts/community/verify-signatures.ps1 -Installer "release/$version/everquest-companion-ce-Setup-$version.exe"
+          pwsh -NoProfile -File scripts/community/verify-signatures.ps1 -Installer "release/$version/eql-epic-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Code signing: the signature check failed; nothing was published.' }
 
       # Both check jobs must have COMPLETED with SUCCESS; failure, cancelled, skipped, or not

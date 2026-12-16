@@ -1,3 +1,8 @@
+# EQL EPIC (cadetmedia/EQAI, 2026-12-16): this build is the community edition plus the Epics and
+# Quest Items tabs, renamed and given its OWN identity below (appId, exe, package name, settings
+# folder, update channel) so it installs beside the official app, kaltinril's CE and EQAI instead
+# of replacing any of them. The notes that follow are the CE's and still describe the mechanics.
+#
 # THE COMMUNITY EDITION'S IDENTITY. A different appId + productName means the NSIS installer
 # registers as a SEPARATE app: it installs beside the original EQ Legends Companion instead of
 # replacing it, gets its own uninstall entry and its own taskbar identity. Its OWN
@@ -10,12 +15,12 @@
 # (PROD_DIR_NAME, src/main/channel.ts) and `channel: test` below are what every install in players'
 # hands is matched on. Changing one strands those installs or splits them in two.
 # tests/communityIdentity.test.mts pins them, and publish-release.sh refuses a build that lost them.
-appId: com.kaltinril.everquest-companion.test
-productName: EQ Legends Companion CE
+appId: com.cadetmedia.eql-epic
+productName: EQL Epic
 # NEVER CHANGE THIS, and never remove it. Without it the exe and uninstaller are named after
 # productName: the new installer then finds no old exe, the old uninstaller deletes the player's
 # shortcuts, and fresh ones come back, including a desktop shortcut they had deleted.
-executableName: EQ Legends Companion TEST
+executableName: EQL Epic
 copyright: Copyright © 2026 Josh Moyers
 
 directories:
@@ -200,8 +205,8 @@ npmRebuild: false
 # whatever the version looks like (test.20 shipped with this same name).
 publish:
   - provider: generic
-    url: https://github.com/kaltinril/everquest-companion/releases/latest/download/
-    channel: test
+    url: https://github.com/cadetmedia/EQAI/releases/latest/download/
+    channel: epic
 
 win:
   target:
@@ -223,7 +228,7 @@ win:
   # (Windows 11) checks every exe and DLL a program loads. What true also does, signed or not:
   # `resedit` (pure JS since 26; the old winCodeSign download this line once avoided is gone)
   # writes the icon and version strings into the exe, so Explorer, the shortcuts (they take the
-  # exe's icon) and Task Manager show the app's icon and "EQ Legends Companion CE" instead of
+  # exe's icon) and Task Manager show the app's icon and "EQL Epic" instead of
   # Electron's. The file NAME is untouched (executableName above, still frozen), and the
   # asar-integrity resource written into the exe earlier (`addWinAsarIntegrity`) is kept, since
   # resedit rewrites only the version and icon entries. Measured with a real unsigned build on
@@ -278,6 +283,6 @@ nsis:
   deleteAppDataOnUninstall: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: EQ Legends Companion CE
+  shortcutName: EQL Epic
   # No spaces: test.yml carries this bare file name and it must equal the GitHub asset name.
-  artifactName: everquest-companion-ce-Setup-${version}.${ext}
+  artifactName: eql-epic-Setup-${version}.${ext}
