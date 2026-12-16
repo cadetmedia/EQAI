@@ -1,4 +1,4 @@
-// THE IDS EVERY INSTALL IS MATCHED ON. This build is EQL Epic (cadetmedia/EQAI, 2026-12-16): its own
+// THE IDS EVERY INSTALL IS MATCHED ON. This build is EQL Epic (cadetmedia/EQL-Epic, 2026-12-16): its own
 // appId, exe, package, settings folder and update channel, so it installs beside the official app,
 // kaltinril's CE and EQAI. From the first EQL Epic release on, the same rule holds: these never move.
 // The CE's original note follows; there the name players saw was EQ Legends Companion CE, and these stayed
@@ -63,7 +63,7 @@ test('the ids existing installs depend on have not moved', () => {
   assert.equal(builder.nsis.guid, undefined, 'a set guid replaces the one made from appId')
   assert.deepEqual(builder.publish, [
     '- provider: generic',
-    'url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/',
+    'url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/',
     'channel: epic'
   ])
   assert.equal(pkg.name, 'eql-epic')
@@ -94,7 +94,7 @@ const VERSION = '0.1.55'
 const EXE = `eql-epic-Setup-${VERSION}.exe`
 const GOOD_UPDATE_CONFIG = [
   'provider: generic',
-  'url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/',
+  'url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/',
   'channel: epic',
   'updaterCacheDirName: eql-epic-updater',
   ''

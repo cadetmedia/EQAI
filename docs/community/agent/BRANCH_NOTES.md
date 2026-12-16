@@ -4581,17 +4581,21 @@ Traps
 
 ## EQL Epic: this branch's own name and install identity (owner, 2026-12-16)
 
-The build on cadetmedia/EQAI `claude/vigilant-meitner-we6rai` (the CE plus the Epics and Quest Items tabs) is
+The build on cadetmedia/EQL-Epic `claude/vigilant-meitner-we6rai` (the CE plus the Epics and Quest Items tabs) is
 named **EQL Epic**. It is a separate app, not an update of the CE: appId `com.cadetmedia.eql-epic`,
 executableName `EQL Epic`, package name `eql-epic` (install folder and updater cache), PROD_DIR_NAME `eql-epic`
 (settings), nsis shortcut and productName `EQL Epic`, installer `eql-epic-Setup-${version}.exe`, and the update
-feed `https://github.com/cadetmedia/EQAI/releases/download/epic-latest/` on channel `epic` (so the file is `epic.yml`).
+feed `https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/` on channel `epic` (so the file is `epic.yml`).
 `tests/communityIdentity.test.mts` and `scripts/community/check-release-identity.mts` pin them. Once a
 release is out these never move again, for the same reasons the CE's never did.
 
 - The seed source stays the OFFICIAL app's `%APPDATA%\everquest-companion` (copy, never move).
 - `installer.nsh`'s eqLeaveSharedFolder macro is the CE's migration and never fires for a fresh EQL Epic
   install; its target folder now reads `eql-epic` so it can never move an install into the CE's folder.
+- THE REPO WAS cadetmedia/EQAI until 2026-12-16 (renamed for the owner). 0.1.76 shipped with the feed at
+  `cadetmedia/EQAI/releases/download/epic-latest/`; GitHub redirects the old name, so those installs still
+  update. NEVER create a new repo named cadetmedia/EQAI: it would end that redirect and strand them, and
+  EQAI's own installs, which ask the old name too.
 - RELEASES: `.github/workflows/epic-release.yml`, on a push of this branch that changes package.json (a version
   with no `epic-v<version>` release yet), or on an `epic-v<version>` tag (must equal package.json's
   version). Lint and the unit suite run beside the build; only when both are green does it publish the

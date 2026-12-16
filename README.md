@@ -1,6 +1,6 @@
 <p align="center"><img src="build/icon.png" width="112" height="112" alt="The Community Edition's logo: a gold compass rose on a round navy badge"></p>
 
-> **This copy is EQL Epic** (cadetmedia/EQAI, branch `claude/vigilant-meitner-we6rai`): the Community
+> **This copy is EQL Epic** (cadetmedia/EQL-Epic, branch `claude/vigilant-meitner-we6rai`): the Community
 > Edition below plus an **Epics** tab and a **Quest Items** tab in the sidebar. It has its own app id,
 > exe (`EQL Epic.exe`), install folder and settings folder (`%AppData%\eql-epic\`), so it installs
 > beside the official app, the Community Edition and EQAI without replacing any of them. On its first

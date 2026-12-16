@@ -1,4 +1,4 @@
-# Publish an EQL EPIC build to cadetmedia/EQAI's Releases page, on an `epic-v<version>` tag.
+# Publish an EQL EPIC build to cadetmedia/EQL-Epic's Releases page, on an `epic-v<version>` tag.
 #
 # EQAI's own app releases from EQAI's `main` (release.yml there, on pushes to main). This workflow
 # lives only on the EQL Epic branch and runs only on `epic-v*` tags, so neither can start the other;

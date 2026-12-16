@@ -1,4 +1,4 @@
-# EQL EPIC (cadetmedia/EQAI, 2026-12-16): this build is the community edition plus the Epics and
+# EQL EPIC (cadetmedia/EQL-Epic, 2026-12-16): this build is the community edition plus the Epics and
 # Quest Items tabs, renamed and given its OWN identity below (appId, exe, package name, settings
 # folder, update channel) so it installs beside the official app, kaltinril's CE and EQAI instead
 # of replacing any of them. The notes that follow are the CE's and still describe the mechanics.
@@ -191,7 +191,7 @@ asarUnpack:
 # `electron-builder install-app-deps`), or it would ship built against the wrong ABI.
 npmRebuild: false
 
-# EQL EPIC'S FEED: the rolling pre-release `epic-latest` on cadetmedia/EQAI, which
+# EQL EPIC'S FEED: the rolling pre-release `epic-latest` on cadetmedia/EQL-Epic, which
 # .github/workflows/epic-release.yml refreshes with each `epic-v<version>` release. A fixed tag,
 # not /releases/latest/: EQAI's own app owns that repo's Latest release. The file is epic.yml.
 # The CE's original note follows (its feed was kaltinril's /releases/latest/ and test.yml):
@@ -210,7 +210,7 @@ npmRebuild: false
 # whatever the version looks like (test.20 shipped with this same name).
 publish:
   - provider: generic
-    url: https://github.com/cadetmedia/EQAI/releases/download/epic-latest/
+    url: https://github.com/cadetmedia/EQL-Epic/releases/download/epic-latest/
     channel: epic
 
 win:
