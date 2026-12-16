@@ -34,29 +34,25 @@ import type { CharacterSnap } from '@shared/characterTypes'
 import type { ItemMarks } from '@shared/itemKnowledge'
 import { HELD_STORAGES, HELD_STORAGE_LABEL, type HeldStorage } from '@shared/outputs/storageSnapshots'
 import { INVENTORY_EXPORT_WINDOWS } from '@shared/outputs/heldExport'
-import { questOutOfEra } from '@shared/questEra'
-import { eraNow } from '@shared/eraScope'
-import { isEpicQuest, questLockLabel } from '@shared/quests/questBrowse'
 import { questCountKey } from '@shared/quests/questEvidence'
 import {
   TIER_LABEL,
   heldByStorage,
   questItemCleanup,
   questItemSummary,
-  questItemUsesIndex,
   questItemWhereLine,
   questItemsShown,
   type QuestItemRow,
   type QuestItemUse,
   type QuestItemTier
 } from '@shared/quests/questItemCleanup'
-import { getPoskyData } from '../../data'
 import { fetchItemMarks } from '../../lib/itemMarks'
 import { useModule } from '../../lib/useModule'
 import { formatAge } from '../../lib/formatDate'
 import { useOwnedProgress } from '../posky/ownedProgress'
 import { rebaselineInstant } from '../inventory/countSource'
 import type { QuestTabData } from './questData'
+import { questItemNamesFor, questItemUsesFor, type QuestItemNames } from './questItemRankData'
 import type { QuestLinks } from './questPlaces'
 import type { QuestTabProgress } from './questProgressSeam'
 
@@ -103,49 +99,13 @@ interface Ranked {
   hasExport: boolean
 }
 
-const TAG = /^quest( item)?$/i
-
-/** The data's own spelling of each item and whether its page carries the QUEST ITEM tag, by counting key: the quest
- *  pack (its real name where it has one) and the Plane of Sky lists. */
-function useItemNames(data: QuestTabData): { nameOf: Map<string, string>; tagged: Set<string> } {
-  return useMemo(() => {
-    const nameOf = new Map<string, string>()
-    const tagged = new Set<string>()
-    for (const q of getPoskyData().quests) for (const it of q.items) nameOf.set(questCountKey(it.name), it.name)
-    for (const [name, info] of Object.entries(data.items)) {
-      const shown = info.realName === true && info.page !== undefined ? info.page : name
-      for (const k of [questCountKey(name), ...(info.page === undefined ? [] : [questCountKey(info.page)])]) {
-        if (!nameOf.has(k)) nameOf.set(k, shown)
-        if (info.flags?.some((f) => TAG.test(f.trim())) === true) tagged.add(k)
-      }
-    }
-    return { nameOf, tagged }
-  }, [data.items])
+/** The item names and tags, and the quests that need each item: built once per data and plan (questItemRankData.ts). */
+function useItemNames(data: QuestTabData): QuestItemNames {
+  return useMemo(() => questItemNamesFor(data), [data])
 }
 
-/** The quests that need each item (questItemUsesIndex over the window's data, the plan and the era). */
 function useUses(data: QuestTabData, plan: readonly string[]): Map<string, QuestItemUse[]> {
-  return useMemo(() => {
-    const now = eraNow()
-    const epic = (p: string): boolean => {
-      const q = data.byPage.get(p)
-      return q !== undefined && isEpicQuest(q, data.details[p])
-    }
-    return questItemUsesIndex({
-      quests: data.quests,
-      items: data.items,
-      prereqs: (p) => data.details[p]?.prereqQuests,
-      isEpic: epic,
-      outOfEra: (p) => {
-        const q = data.byPage.get(p)
-        return q !== undefined && !epic(p) && questOutOfEra(q)
-      },
-      lock: (p) => questLockLabel(data.byPage.get(p)?.eraTag, now),
-      plan,
-      sky: getPoskyData().quests,
-      fold: questCountKey
-    })
-  }, [data, plan])
+  return useMemo(() => questItemUsesFor(data, plan), [data, plan])
 }
 
 function useRankedItems(data: QuestTabData, prog: QuestTabProgress): Ranked {

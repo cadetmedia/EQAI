@@ -45,6 +45,7 @@ import {
   questItemWarning,
   questPlanItemNeeds,
   saleItemEvent,
+  unspokenLoots,
   QUEST_ITEM_LIVE_MS,
   type QuestItemEvent,
   type QuestItemNeed,
@@ -59,6 +60,7 @@ import { useHeldProgress } from '../posky/progressStore'
 import { useOwnedProgress } from '../posky/ownedProgress'
 import { useCountSource } from '../posky/useCountSource'
 import { resetQuestItemLogFor, writeQuestItemLine } from './questItemLogStore'
+import { noteQuestDrops } from './questDropNotes'
 import { loadQuestData, questDataNow, type QuestTabData } from './questData'
 import { epicIndexOf } from './questEpicKeepData'
 import { questEvidenceOf } from './questEvidenceStore'
@@ -86,15 +88,25 @@ interface Needs {
 let who: string | undefined
 let seq = 0
 
-function warn(ev: QuestItemEvent, needs: Needs): void {
+/** Warn about one moment; true when the plan or the epic list spoke about it (the drop note then stays quiet). */
+function warn(ev: QuestItemEvent, needs: Needs): boolean {
   const w = questItemWarning(ev, itemNeedOf(ev.item, needs.plan, needs.epic, needs), { sinceExport: needs.sinceExport })
-  if (w === null) return
+  if (w === null) return false
   // The Alerts tab's switch is the warning's off switch: with no enabled alert, no line either.
   const alert = questItemAlertFor(currentDefs(), w.signal)
-  if (alert === null) return
+  if (alert === null) return false
   const now = Date.now()
   writeQuestItemLine(questItemLogEntry(w, alert, now, seq++), who)
   fireAppSignal(w.signal, w.text, w.captures)
+  return true
+}
+
+/** Every looted item no warning spoke about gets the Quest Items tab's rank as a line (questDropNotes.ts). */
+function noteDrops(due: readonly QuestItemEvent[], spoken: ReadonlySet<QuestItemEvent>, data: QuestTabData, x: NeedsInputs): void {
+  if (x.stored === null) return
+  const items = unspokenLoots(due, spoken)
+  const plan = questTabProgressOf(x.stored, { loading: false, details: data.details }).plan
+  void noteQuestDrops(items, { data, plan, who, ...(x.charLevel === undefined ? {} : { charLevel: x.charLevel }) })
 }
 
 /** Keep `who` on the log's character, and empty the list when it changes. */
@@ -117,6 +129,7 @@ interface NeedsInputs {
   turnIns: TurnInSnap | null
   sales: ReturnType<typeof useQuestSales>
   epicKeep: ReturnType<typeof useQuestViewPrefs>['epicKeep']
+  charLevel: number | undefined
 }
 
 /** A moment waiting for the needs, with the time that makes it news. */
@@ -171,11 +184,12 @@ function QuestItemWatcher(): null {
   const countSource = useCountSource()
   const turnIns = useModule<TurnInSnap>('turnins')
   const epicKeep = useQuestViewPrefs().epicKeep
+  const charLevel = useModule<CharacterSnap>('character')?.level?.level
   const [data, setData] = useState<QuestTabData | null>(questDataNow)
-  const latest = useRef<NeedsInputs>({ stored, loot, progress, countSource, turnIns, sales, epicKeep })
+  const latest = useRef<NeedsInputs>({ stored, loot, progress, countSource, turnIns, sales, epicKeep, charLevel })
   // Declared before the readers below: an effect run sees the inputs of its own render.
   useEffect(() => {
-    latest.current = { stored, loot, progress, countSource, turnIns, sales, epicKeep }
+    latest.current = { stored, loot, progress, countSource, turnIns, sales, epicKeep, charLevel }
   })
   const pending = useRef<Pending[]>([])
   // Stable for the component's life: the readers' effects must not re-run for it.
@@ -192,7 +206,9 @@ function QuestItemWatcher(): null {
     const due = pending.current.filter((p) => now - p.ts <= QUEST_ITEM_LIVE_MS).map((p) => p.ev)
     pending.current = []
     const needs = needsFor(due, d, latest.current)
-    if (needs !== null) for (const ev of due) warn(ev, needs)
+    const spoken = new Set<QuestItemEvent>()
+    if (needs !== null) for (const ev of due) if (warn(ev, needs)) spoken.add(ev)
+    noteDrops(due, spoken, d, latest.current)
   })
   useFreshRows(loot, lootItemEvent, take)
   useFreshRows(sales, saleItemEvent, take)

@@ -224,6 +224,13 @@ export function questItemWarning(ev: QuestItemEvent, need: QuestItemNeed | undef
   return lostWarning(ev, need, { w, quest, base, page })
 }
 
+/** The items looted in `events` that no warning spoke about, each once: the live drop note's (questDropNotes.ts). */
+export function unspokenLoots(events: readonly QuestItemEvent[], spoken: ReadonlySet<QuestItemEvent>): string[] {
+  const out = new Set<string>()
+  for (const ev of events) if (ev.kind === 'looted' && !spoken.has(ev)) out.add(ev.item)
+  return [...out]
+}
+
 // ---- new rows since the last look -------------------------------------------------------------
 
 /** How old a row may be and still be news: a replayed or re-read log never warns. */

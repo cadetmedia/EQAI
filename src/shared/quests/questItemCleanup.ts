@@ -239,6 +239,50 @@ export function questItemCleanup(i: QuestItemCleanupInput): QuestItemRow[] {
   return rows.sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || b.score - a.score || a.name.localeCompare(b.name))
 }
 
+// ---- a live drop (owner, 2026-12-16: "let me know when a quest item drops if they are for an epic or high level
+// quest or if they should/could be deleted") ---------------------------------------------------------------------
+
+/** One looted quest item, ranked as the tab ranks it, in the words of an Event log line. */
+export interface QuestItemDropNote {
+  tier: QuestItemTier
+  canDelete: boolean
+  /** the line: "Epic: Gnoll Fang - keep", "Low level: Bat Wing - can destroy" */
+  short: string
+  /** what it is for, shown after "for": "Ranger Epic Quest", "Bat Wing Soup (level 5) and 1 more"; '' for none */
+  quest: string
+  /** the full reason, the tab's own words, for the alert's history */
+  text: string
+  /** an epic's quest page, for the line's link */
+  page?: string
+}
+
+/** "Bat Wing Soup (level 5)", "The Lost Circle (leads to Monk Epic Quest)", "X (opens Dec 8)". */
+function dropQuestName(u: QuestItemUse): string {
+  if (u.lifted === true && u.leadsTo !== undefined) return `${u.name} (leads to ${u.leadsTo.name})`
+  if (u.outOfEra) return `${u.name} (${u.lock ?? 'Out of era'})`
+  if (u.sky === true) return `${u.name} (Plane of Sky)`
+  const lvl = levelOf(u)
+  return u.epic || lvl === undefined ? u.name : `${u.name} (level ${String(lvl)})`
+}
+
+/** The note for one looted item, or null when it is not a quest item (a plain good a quest happens to name). */
+export function questItemDropNote(name: string, own: readonly QuestItemUse[], marks: QuestItemMarks, charLevel?: number): QuestItemDropNote | null {
+  const uses = [...own].sort(byWeight)
+  if (!isQuestItem(uses, marks)) return null
+  const r = rankQuestItem(uses, marks, charLevel)
+  const top = uses[0] === undefined ? undefined : effectiveUse(uses[0])
+  const more = uses.length > 1 ? ` and ${plural(uses.length - 1, 'more quest')}` : ''
+  const epicPage = top?.epic === true ? (top.lifted === true && top.leadsTo !== undefined ? top.leadsTo.page : top.page) : undefined
+  return {
+    tier: r.tier,
+    canDelete: r.canDelete,
+    short: `${TIER_LABEL[r.tier]}: ${name} - ${r.canDelete ? 'can destroy' : 'keep'}`,
+    quest: top === undefined ? '' : dropQuestName(top) + more,
+    text: `${name}: ${r.reason}`,
+    ...(epicPage === undefined ? {} : { page: epicPage })
+  }
+}
+
 /** "Bank 2 · Dragon's Hoard 1". */
 export function questItemWhereLine(where: readonly QuestItemWhere[]): string {
   return where.map((w) => `${w.label} ${String(w.count)}`).join(' · ')

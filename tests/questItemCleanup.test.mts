@@ -2,7 +2,7 @@
 // high-level quests kept, low-level and out-of-era quests suggested for deletion, where each copy is.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { heldByStorage, isQuestItem, questItemCleanup, questItemUsesIndex, questItemWhereLine, questItemsShown, questItemSummary, rankQuestItem, type QuestItemUse } from '../src/shared/quests/questItemCleanup'
+import { heldByStorage, isQuestItem, questItemCleanup, questItemDropNote, questItemUsesIndex, questItemWhereLine, questItemsShown, questItemSummary, rankQuestItem, type QuestItemUse } from '../src/shared/quests/questItemCleanup'
 import { questCountKey } from '../src/shared/quests/questEvidence'
 import type { StorageSnapshots } from '../src/shared/outputs/storageSnapshots'
 
@@ -174,4 +174,38 @@ test("in the Epic tier, an epic's own piece sorts above one a quest leading to a
   }
   const rows = questItemCleanup({ held, usesOf: (k) => uses[k] ?? [], marksOf: () => MARKS })
   assert.deepEqual(rows.map((r) => [r.name, r.tier]), [['Crown', 'epic'], ['Horn', 'epic']])
+})
+
+// ---- the live drop note (QuestItemWatcher → questDropNotes.ts) ----
+
+test('a looted epic piece reads "Epic: X - keep" for the epic, linking its page', () => {
+  const n = questItemDropNote('Gnoll Fang', [use({ page: 'Ranger_Epic', name: 'Ranger Epic Quest', epic: true }), use({ page: 'L', name: 'Low', minLevel: 5 })], MARKS)
+  assert.equal(n?.short, 'Epic: Gnoll Fang - keep')
+  assert.equal(n?.quest, 'Ranger Epic Quest and 1 more quest')
+  assert.equal(n?.page, 'Ranger_Epic')
+  assert.equal(n?.canDelete, false)
+})
+
+test('a high-level drop names the level; a low-level one says it can be destroyed', () => {
+  const hi = questItemDropNote('Blue Diamond', [use({ name: 'The Deep', minLevel: 55 })], MARKS)
+  assert.deepEqual([hi?.short, hi?.quest], ['High level: Blue Diamond - keep', 'The Deep (level 55)'])
+  const lo = questItemDropNote('Bat Wing', [use({ name: 'Bat Wing Soup', minLevel: 5 })], MARKS)
+  assert.deepEqual([lo?.short, lo?.quest, lo?.canDelete], ['Low level: Bat Wing - can destroy', 'Bat Wing Soup (level 5)', true])
+  assert.match(lo?.text ?? '', /^Bat Wing: Low value/)
+})
+
+test('a low quest that leads to an epic drops as Epic, and says what it leads to', () => {
+  const epic = use({ page: 'Monk_Epic', name: 'Monk Epic Quest', epic: true })
+  const n = questItemDropNote('Sash Piece', [use({ name: 'The Lost Circle', minLevel: 15, leadsTo: epic })], MARKS)
+  assert.equal(n?.short, 'Epic: Sash Piece - keep')
+  assert.equal(n?.quest, 'The Lost Circle (leads to Monk Epic Quest)')
+  assert.equal(n?.page, 'Monk_Epic')
+})
+
+test('out of era, a Plane of Sky quest and no quest at all each say so; a plain good is no note', () => {
+  assert.equal(questItemDropNote('Rune', [use({ name: 'Later', minLevel: 50, outOfEra: true, lock: 'Mar 3' })], MARKS)?.quest, 'Later (Mar 3)')
+  assert.equal(questItemDropNote('Essence', [use({ name: 'Sky Trial', sky: true })], MARKS)?.quest, 'Sky Trial (Plane of Sky)')
+  const none = questItemDropNote('Odd Rock', [], MARKS)
+  assert.deepEqual([none?.short, none?.quest], ['No known quest: Odd Rock - can destroy', ''])
+  assert.equal(questItemDropNote('Rations', [use({ minLevel: 5 })], { quest: false, noTrade: false }), null)
 })

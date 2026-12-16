@@ -4663,6 +4663,16 @@ release is out these never move again, for the same reasons the CE's never did.
 - Not built: Sky items are ranked high whether or not their Sky quest was turned in (the Sky tab's Cleanup list
   answers that); no per-character dismiss of a suggestion. Not seen in game; e2e `tests/e2e/quest-items.e2e.mts`.
 
+### Live drop notes (owner, 2026-12-16: "let me know when a quest item drops if they are for an epic or high level quest or if they should/could be deleted")
+
+QuestItemWatcher (the main window's live quest item warning) now hands every fresh loot its plan and epic keep list
+warnings did not speak about to `features/quests/questDropNotes.ts`. A quest item (the tab's `isQuestItem`) is ranked
+exactly as the tab ranks it (`questItemDropNote`, same lookups: `questItemRankData.ts`, which the tab now uses too) and
+gets one Event log line: `High level: Soul Trap - keep  for Azraxs' Legacy (level 50)`, `Low level: Aviak Talon - can
+destroy  for Aviak Talons (level 8)`. An epic's own piece keeps the epic keep list's line (said once, never twice).
+Epic, plan and high keep lines also fire the "Quest item: keep" alert; can-destroy lines are grey and log-only. The
+keep alert's switch in the Alerts tab turns them off with the rest of the warning. Proven in `tests/e2e/quest-drops.e2e.mts`.
+
 ## Epic keep list (requirements/quests.md, plan F5.5) - built 2026-12-04, proven in e2e only
 
 - What: the quest item warnings (Keep / Offer / Lost) and the Plan page's /advl Sell box also cover
