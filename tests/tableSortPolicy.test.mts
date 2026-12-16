@@ -31,6 +31,8 @@ const SORTABLE_HEADS: Readonly<Record<string, string>> = {
 const EXEMPT: Readonly<Record<string, string>> = {
   'features/macros/GameFileSend.tsx': 'the Send confirmation: a headerless list of the buttons a send changes, in page and button order',
   'features/gaps/WindowCompare.tsx': 'the <> Compare dialog: the few fields that differ, wiki against game, in the order the item window lists them',
+  'features/quests/EpicsHub.tsx': 'an epic\'s Still to get list: in the order the quest walks it, the same order the next-step line reads',
+  'features/quests/QuestItemsHub.tsx': 'the order IS the ranking (keep first, can-delete last); the All, Keep, Can delete and Where controls narrow it',
   'features/maps/MapZoneLevelTable.tsx': 'Where to level: the order IS the ranking (fit at your level x ZEM, owner 2026-12-09), drawn like the wiki page; re-sorting by a column would hide the answer'
 }
 

@@ -8,6 +8,8 @@
 # package.json (or this file) runs this; when no `epic-v<version>` release exists yet it releases
 # that commit and creates the tag, and when one does, it stops at once and publishes nothing.
 # Pushing an `epic-v<version>` tag by hand does the same for the tagged commit.
+# A failed run publishes nothing. To try again after a fix, push the fix together with any change to
+# package.json or this file (re-running the old run would build the old commit).
 #
 # WHAT IT DOES, and any step failing stops the release before anything is published:
 #   1. the version must have no release yet, and a pushed tag must be exactly `epic-v<version>`;

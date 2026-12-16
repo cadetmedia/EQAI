@@ -211,7 +211,7 @@ function EpicSummary({ c, moved }: { c: EpicCard; moved: number }): JSX.Element 
 
 function NextLine({ t }: { t: QuestNextTile }): JSX.Element {
   return (
-    <Typography variant="body2" noWrap title={t.where === '' ? t.text : `${t.text} — ${t.where}`}>
+    <Typography variant="body2" noWrap title={t.where === '' ? t.text : `${t.text} - ${t.where}`}>
       <Box component="span" sx={{ color: 'primary.main' }}>
         Next:
       </Box>{' '}
@@ -342,7 +342,7 @@ export function EpicsHub({ data, prog, links, myClasses }: EpicsHubProps): JSX.E
       {moved.map(({ card: c, by }) => (
         <Alert key={c.page} severity="success" data-testid="epics-moved" action={<Button size="small" color="inherit" onClick={() => links.onOpenQuest(c.page)}>Open</Button>}>
           <strong>{c.name}</strong>: {by} step{by === 1 ? '' : 's'} done since you last looked.{' '}
-          {c.done ? 'The epic is complete!' : c.next[0] === undefined ? '' : `Next: ${c.next[0].text}${c.next[0].where === '' ? '' : ` — ${c.next[0].where}`}`}
+          {c.done ? 'The epic is complete!' : c.next[0] === undefined ? '' : `Next: ${c.next[0].text}${c.next[0].where === '' ? '' : ` - ${c.next[0].where}`}`}
         </Alert>
       ))}
       {cards.length === 0 && (

@@ -33,6 +33,15 @@ function sources(): [string, string][] {
   return files.map((f) => [relative(ROOT, join(RENDERER, f)).split(sep).join('/'), code(readFileSync(join(RENDERER, f), 'utf8'))])
 }
 
+/** The views useQuestTabState is mounted for (QuestTabScope). */
+const QUEST_SCOPES = ['quests', 'epics', 'questitems'] as const
+
+/** useQuestTabState serves the three quest-area tabs, each under its own view name (`scope`). */
+function scopedCalls(file: string, text: string): Call[] {
+  const scoped = /\b(useViewPart|useRestored)\s*(?:<[^>()]*>)?\(\s*scope,\s*'(\w+)'/g
+  return [...text.matchAll(scoped)].flatMap((m) => QUEST_SCOPES.map((view) => ({ hook: m[1] ?? '', view, part: m[2] ?? '', file })))
+}
+
 function calls(): Call[] {
   const out: Call[] = []
   const re = /\b(useHistoryState|useFilterState|useHistoryScroll|useViewPart|useRestored)\s*(?:<[^>()]*(?:<[^>]*>[^>()]*)*>)?\(\s*'(\w+)',\s*'(\w+)'/g
@@ -40,6 +49,7 @@ function calls(): Call[] {
   const remembered = /\b(useRemembered(?:Search)?)\s*(?:<[^>()]*(?:<[^>]*>[^>()]*)*>)?\(\s*'([\w.]+)'[^;]*?,\s*'(\w+)'\s*\)/g
   for (const [file, text] of sources()) {
     for (const m of text.matchAll(re)) out.push({ hook: m[1] ?? '', view: m[2] ?? '', part: m[3] ?? '', file })
+    if (file.endsWith('features/quests/useQuestTabState.ts')) out.push(...scopedCalls(file, text))
     for (const m of text.matchAll(remembered)) out.push({ hook: m[1] ?? '', view: m[3] ?? '', part: m[2] ?? '', file })
   }
   return out
@@ -52,6 +62,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   factions: ['classes', 'cleanOnly', 'coinOnly', 'expanded', 'favoritesOnly', 'hideMaxed', 'hideUntouched', 'planner', 'query', 'races', 'recentMinutes', 'recentOnly', 'repeatableOnly', 'rewardsOnly', 'scroll', 'slot', 'unlocksOnly', 'unlocksPending'],
   // the route, its trail, page state, scroll and paging; the side panel
   quests: ['panel', 'tab'],
+  // the Epics and Quest Items tabs: the same route and page state as Quests, kept per tab
+  epics: ['tab'],
+  questitems: ['tab'],
   // the gear area's stored form, per Back step; the table's place
   gear: ['eq.gear.filters', 'eq.gear.search', 'eq.gear.sort', 'scroll'],
   wishlist: ['eq.wishlist.search'],
